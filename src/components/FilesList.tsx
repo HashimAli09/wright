@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { FilePlus, Trash2, Upload, FileText, FolderOpen } from "lucide-react";
+import { FilePlus, MoreVertical, Upload, FileText, FolderOpen } from "lucide-react";
 import * as Papa from "papaparse";
 import * as YAML from "yaml";
 import { Dialog } from "@headlessui/react";
@@ -22,6 +22,7 @@ const FileManager: React.FC<FileManagerProps> = ({ onOpenFile }) => {
   const [errorDialog, setErrorDialog] = useState<string | null>(null);
   const [errorDialogOpen, setErrorDialogOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const [menuOpen, setMenuOpen] = useState<string | null>(null);
 
   // Load files from workspace directory
   useEffect(() => {
@@ -233,7 +234,6 @@ functions: ${YAML.stringify(functions)}
                 enabled: true,
                 title: id,
                 description: `Auto-generated from CSV for ${endpoint}`,
-                flagged: true,
                 kind: 'SOAP-to-REST',
                 source: { 
                   type: 'SOAP',
@@ -327,21 +327,41 @@ functions: ${YAML.stringify(functions)}
 
   const workspaceFiles = files.filter(f => f.path.startsWith('workspace/'));
 
+  // Helper function to remove .yaml extension from display
+  const getDisplayName = (filePath: string) => {
+    const name = filePath.replace('workspace/', '');
+    return name.replace(/\.ya?ml$/i, '');
+  };
+
+  // Close menu when clicking outside
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handler = (ev: MouseEvent) => {
+      const target = ev.target as Node | null;
+      if (!target) return;
+      const targetElement = target as HTMLElement;
+      if (targetElement.closest('[data-menu]') || targetElement.closest('[data-menu-button]')) return;
+      setMenuOpen(null);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [menuOpen]);
+
   return (
-    <div className="bg-white p-4 rounded-lg shadow-sm w-[50vw] h-[40vh] flex flex-col overflow-hidden fixed inset-0 m-auto">
+    <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm w-[50vw] h-[40vh] flex flex-col overflow-hidden fixed inset-0 m-auto">
       <div className="flex items-center justify-between mb-3 shrink-0">
-        <h2 className="text-base font-semibold text-gray-900">Mapping Files</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Mapping Files</h2>
         <div className="flex space-x-2">
           <button
             onClick={onNewFile}
-            className="flex items-center space-x-1 px-2.5 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700"
+            className="flex items-center space-x-1 px-2.5 py-1.5 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors"
           >
             <FilePlus className="w-4 h-4" />
             <span>New</span>
           </button>
           <button
             onClick={onOpenConfigFile}
-            className="flex items-center space-x-1 px-2.5 py-1.5 bg-purple-600 text-white rounded hover:bg-purple-700"
+            className="flex items-center space-x-1 px-2.5 py-1.5 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors"
           >
             <FolderOpen className="w-4 h-4" />
             <span>Open</span>
@@ -349,7 +369,7 @@ functions: ${YAML.stringify(functions)}
           <button
             onClick={onImportCsv}
             disabled={csvImporting}
-            className="flex items-center space-x-1 px-2.5 py-1.5 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50"
+            className="flex items-center space-x-1 px-2.5 py-1.5 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
           >
             <Upload className="w-4 h-4" />
             <span>{csvImporting ? 'Importing...' : 'Import CSV'}</span>
@@ -374,16 +394,33 @@ functions: ${YAML.stringify(functions)}
                   onClick={() => handleOpenFile(file.path)}
                 >
                   <FileText className="w-4 h-4 text-gray-600" />
-                  <span className="text-sm font-medium text-gray-900 hover:text-blue-600">
-                    {file.path.replace('workspace/', '')}
+                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-blue-600">
+                    {getDisplayName(file.path)}
                   </span>
                 </div>
-                <button
-                  onClick={() => onDeleteFile(file.path)}
-                  className="p-1 text-red-600 hover:bg-red-50 rounded"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="relative">
+                  <button
+                    data-menu-button
+                    onClick={() => setMenuOpen(menuOpen === file.path ? null : file.path)}
+                    className="p-1 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded"
+                    aria-label="More options"
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                  {menuOpen === file.path && (
+                    <div data-menu className="absolute right-0 top-full mt-1 w-32 bg-white dark:bg-gray-700 border rounded shadow-lg z-50">
+                      <button
+                        onClick={() => {
+                          setMenuOpen(null);
+                          onDeleteFile(file.path);
+                        }}
+                        className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -394,7 +431,7 @@ functions: ${YAML.stringify(functions)}
               <div className="text-red-700 font-semibold mb-2">Error</div>
               <pre className="text-sm text-gray-800 whitespace-pre-wrap mb-4">{errorDialog}</pre>
               <button
-                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+                className="px-4 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors"
                 onClick={() => setErrorDialog(null)}
               >
                 Close
@@ -413,7 +450,7 @@ functions: ${YAML.stringify(functions)}
           </Dialog.Description>
           <button
             onClick={() => setErrorDialogOpen(false)}
-            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            className="px-4 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors"
           >
             Close
           </button>

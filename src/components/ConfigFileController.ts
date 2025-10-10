@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from "react";
 import * as YAML from "yaml";
 import { ErrorObject } from "ajv";
-import mappingFunctions from "../res/mapping-functions.yaml";
 import { Analytics } from "../domain/DerivedTypes";
 import { Document,  Mapping } from "../domain/Types";
 
@@ -36,9 +35,7 @@ export class ConfigFileController {
       // Return an empty Document structure on error
       return {
         version: 1,
-        root: [],
-
-        functions: []
+        root: []
       };
     }
   }
@@ -360,10 +357,11 @@ export class ConfigFileController {
     });
   }
 
-  // Save document with mapping functions merged
+  // Save document without functions (functions are managed separately)
   saveWithMappingFunctions(): string {
     const doc = { ...this.documentState };
-    doc.functions = mappingFunctions.functions;
+    // Functions are no longer included in the config file
+    // They are managed separately in mapping-functions.yaml
     return YAML.stringify(doc);
   }
 

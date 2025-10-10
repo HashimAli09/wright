@@ -288,21 +288,22 @@ const SchemaConverter: React.FC<SchemaConverterProps> = ({
       maxWidth="xl" 
       fullWidth
       PaperProps={{
-        style: { height: '80vh', maxHeight: '80vh' }
+        style: { height: '80vh', maxHeight: '80vh' },
+        className: 'bg-gray-50 dark:bg-gray-900'
       }}
     >
-      <DialogTitle className="flex items-center justify-between">
+      <DialogTitle className="flex items-center justify-between bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center gap-4">
           <span>Schema Converter</span>
           <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-600">Mode:</span>
-            <div className="flex bg-gray-100 rounded-lg p-1">
+            <span className="text-sm text-gray-600 dark:text-gray-400">Mode:</span>
+            <div className="flex bg-gray-200 dark:bg-gray-700 rounded-lg p-1">
               <button
                 onClick={() => setConversionMode("json")}
                 className={`px-3 py-1 text-sm rounded-md transition-colors ${
                   conversionMode === "json" 
-                    ? "bg-white text-blue-600 shadow-sm" 
-                    : "text-gray-600 hover:text-gray-800"
+                    ? "bg-white dark:bg-gray-600 text-blue-600 dark:text-blue-400 shadow-sm" 
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
                 }`}
               >
                 JSON
@@ -311,8 +312,8 @@ const SchemaConverter: React.FC<SchemaConverterProps> = ({
                 onClick={() => setConversionMode("xml")}
                 className={`px-3 py-1 text-sm rounded-md transition-colors ${
                   conversionMode === "xml" 
-                    ? "bg-white text-blue-600 shadow-sm" 
-                    : "text-gray-600 hover:text-gray-800"
+                    ? "bg-white dark:bg-gray-600 text-blue-600 dark:text-blue-400 shadow-sm" 
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
                 }`}
               >
                 XML
@@ -322,20 +323,20 @@ const SchemaConverter: React.FC<SchemaConverterProps> = ({
         </div>
         <button
           onClick={handleClose}
-          className="p-1 rounded hover:bg-gray-100"
+          className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
         >
           <X className="w-5 h-5" />
         </button>
       </DialogTitle>
       
-      <DialogContent className="flex flex-col gap-4 p-4">
+      <DialogContent className="flex flex-col gap-4 p-4 bg-gray-50 dark:bg-gray-900">
         {/* Two-panel layout */}
         <div className="flex-1 flex gap-4 min-h-0">
           {/* Left panel - Example input */}
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="font-medium text-gray-900">{formatLabel} Example</h3>
-              <div className="text-xs text-gray-500">
+              <h3 className="font-medium text-gray-900 dark:text-gray-100">{formatLabel} Example</h3>
+              <div className="text-xs text-gray-500 dark:text-gray-400">
                 {isExampleValid ? "✓ Valid" : "⚠ Invalid or empty"}
               </div>
             </div>
@@ -359,19 +360,18 @@ const SchemaConverter: React.FC<SchemaConverterProps> = ({
             <button
               onClick={generateSchema}
               disabled={!isExampleValid}
-              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              className="p-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-200 dark:hover:bg-gray-700 rounded border border-gray-300 dark:border-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               title={!isExampleValid ? "Please enter a valid example" : "Generate schema from example"}
             >
               <ArrowRight className="w-4 h-4" />
-              Generate
             </button>
           </div>
 
           {/* Right panel - Generated schema */}
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="font-medium text-gray-900">Generated {schemaLabel}</h3>
-              <div className="text-xs text-gray-500">
+              <h3 className="font-medium text-gray-900 dark:text-gray-100">Generated {schemaLabel}</h3>
+              <div className="text-xs text-gray-500 dark:text-gray-400">
                 {generatedSchema ? "✓ Ready" : "Waiting..."}
               </div>
             </div>
@@ -389,20 +389,12 @@ const SchemaConverter: React.FC<SchemaConverterProps> = ({
 
         {/* Error display */}
         {error && (
-          <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">
+          <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 rounded px-3 py-2">
             {error}
           </div>
         )}
       </DialogContent>
 
-      <DialogActions className="p-4 border-t">
-        <button
-          onClick={handleClose}
-          className="px-4 py-2 text-gray-600 hover:text-gray-800"
-        >
-          Close
-        </button>
-      </DialogActions>
     </Dialog>
   );
 };

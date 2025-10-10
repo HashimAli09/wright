@@ -113,12 +113,11 @@ const RequestObjectEditor: React.FC<RequestObjectProps> = ({
                       const defaultTransformations: Transformations = {
                         inputId: "",
                         outputId: "",
-                        headerRules: [],
-                        bodyRules: [],
+                        rules: [],
                       };
                       handleTransformationsChange(defaultTransformations);
                     }}
-                    className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                    className="mt-2 px-4 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors"
                   >
                     Add Transformations
                   </button>

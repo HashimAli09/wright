@@ -2,11 +2,11 @@
 
 import React, { useMemo, useState, useCallback } from "react";
 import { Mapping, Group } from "../domain/Types";
+import { FileText, Settings } from "lucide-react";
 
 import MappingEditor from "./definitions/Mapping";
 import GroupEditor from "./definitions/Group";
 import GroupsTreeView from "./GroupsTreeView";
-import SchemaConverter from "./dialogs/SchemaConverter";
 import ContentTopBar from "./TopBar";
 import { useConfigFileController, OpenFile } from "./ConfigFileController";
 import yaml from 'js-yaml';
@@ -24,18 +24,18 @@ interface DocumentEditorProps {
   onSave: (content: string) => void;
   onClose: () => void;
   onContentChange: (content: string) => void;
+  onOpenSchemaImporter: () => void;
 }
 
 const DocumentEditor: React.FC<DocumentEditorProps> = ({ 
   file, 
   onSave, 
   onClose, 
-  onContentChange 
+  onContentChange,
+  onOpenSchemaImporter
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
-
-  const [schemaImporterOpen, setSchemaImporterOpen] = useState(false);
 
   // Debug logging for component lifecycle
   console.log('[ConfigRoot] Component rendered with:', {
@@ -316,39 +316,52 @@ const DocumentEditor: React.FC<DocumentEditorProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-sm w-full h-[calc(100vh-24px)] flex flex-col px-4">
-      <div className="p-3 w-full flex-1 min-h-0 flex flex-col">
-        <ContentTopBar
-          fileName={file.name}
-          sidebarOpen={sidebarOpen}
-          onClose={onClose}
-          onToggleSidebar={() => setSidebarOpen((v) => !v)}
-          onOpenSchemaImporter={() => setSchemaImporterOpen(true)}
-          onSave={handleSaveClick}
-          onExport={handleExport}
-          isDirty={file.isDirty || false}
-        />
+    <div className="w-full h-full flex border border-gray-200 dark:border-[rgb(52_52_52)]">
+      {/* Column 1: Side Panel */}
+      <div className="w-auto h-full flex flex-col border-r border-gray-200 dark:border-[rgb(52_52_52)]">
+        {/* Row 1: Title */}
+        <div className="w-full h-auto p-2 border-b border-gray-200 dark:border-[rgb(52_52_52)]">
+          <ContentTopBar
+            fileName={file.name}
+            isDirty={file.isDirty || false}
+          />
+        </div>
 
-        <div className="flex gap-3 flex-1 min-h-0">
-          {/* Left sidebar: mapping list */}
-          {sidebarOpen && (
-            <GroupsTreeView
-              configPath={file.path}
-              selectedId={selectedId}
-              onSelectById={(id: string) => {
-                console.log('[ConfigRoot] onSelectById called with ID:', id);
-                setSelectedId(id);
-              }}
-              // Pass the controller instance so GroupsTreeView can work with the same document
-              controller={{ 
-                parsed: parsed || { root: [], functions: [] }, 
-                updateDoc: updateDoc || (() => {}) 
-              }}
-            />
-          )}
+        {/* Row 2: Nav Bar + Content Area */}
+        <div className="w-full flex-1 min-h-0 flex">
+          {/* Column 1: Nav Bar */}
+          <div className="w-12 h-full border-r border-gray-200 dark:border-[rgb(52_52_52)] flex flex-col">
+            <button className="p-3 text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-gray-100 dark:hover:bg-gray-700 border-b border-gray-200 dark:border-[rgb(52_52_52)]">
+              <FileText className="w-5 h-5" />
+            </button>
+            <button className="p-3 text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-gray-100 dark:hover:bg-gray-700">
+              <Settings className="w-5 h-5" />
+            </button>
+          </div>
 
-          {/* Right content panel: mapping details */}
-          <div className={`flex-1 h-full min-h-0 border rounded p-3 overflow-auto scrollbar-light`}>
+          {/* Column 2: Content Area (Nodes Tree View) */}
+          <div className="flex-1 h-full min-h-0">
+            {sidebarOpen && (
+              <GroupsTreeView
+                configPath={file.path}
+                selectedId={selectedId}
+                onSelectById={(id: string) => {
+                  console.log('[ConfigRoot] onSelectById called with ID:', id);
+                  setSelectedId(id);
+                }}
+                // Pass the controller instance so GroupsTreeView can work with the same document
+                controller={{ 
+                  parsed: parsed || { root: [], functions: [] }, 
+                  updateDoc: updateDoc || (() => {}) 
+                }}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Column 2: Editor View */}
+      <div className="flex-1 h-full min-h-0 overflow-auto scrollbar-light">
             {(() => {
               console.log('[ConfigRoot] Rendering content panel with:', {
                 selectedId,
@@ -370,10 +383,10 @@ const DocumentEditor: React.FC<DocumentEditorProps> = ({
                   if (isRootGroup) {
                     // Show read-only view for root group
                     return (
-                      <div className="space-y-4">
+                      <div className="p-3 space-y-4">
                         <div className="border-b pb-4">
-                          <h2 className="text-lg font-semibold text-gray-900">Root Group</h2>
-                          <p className="text-sm text-gray-600 mt-1">
+                          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Root Group</h2>
+                          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                             This is the root container for all groups and mappings. It cannot be edited or deleted.
                           </p>
                         </div>
@@ -417,11 +430,13 @@ const DocumentEditor: React.FC<DocumentEditorProps> = ({
                   } else {
                     // Show normal editor for non-root groups
                     return (
-                      <GroupEditor
-                        group={selectedItem}
-                        onUpdate={handleGroupUpdate}
-                        onDelete={handleGroupDelete}
-                      />
+                      <div className="p-3">
+                        <GroupEditor
+                          group={selectedItem}
+                          onUpdate={handleGroupUpdate}
+                          onDelete={handleGroupDelete}
+                        />
+                      </div>
                     );
                   }
                 } else {
@@ -430,38 +445,27 @@ const DocumentEditor: React.FC<DocumentEditorProps> = ({
                     title: selectedItem.title
                   });
                   return (
-                    <MappingEditor
-                      mapping={selectedItem}
-                      onUpdate={handleUpdateSelected}
-                      onUpdateNested={handleUpdateSelectedNested}
-                      onDelete={deleteCurrent}
-
-                    />
+                    <div className="p-3">
+                      <MappingEditor
+                        mapping={selectedItem}
+                        onUpdate={handleUpdateSelected}
+                        onUpdateNested={handleUpdateSelectedNested}
+                        onDelete={deleteCurrent}
+                      />
+                    </div>
                   );
                 }
               } else {
                 console.log('[ConfigRoot] No selectedItem, showing placeholder message');
                 return (
-                  <div className="h-full flex items-center justify-center text-gray-500">
+                  <div className="h-full flex items-center justify-center text-gray-500 p-3">
                     Select a mapping or group from the left to view and edit its details.
                   </div>
                 );
               }
             })()}
-          </div>
-        </div>
       </div>
 
-      {/* Schema Converter Dialog */}
-      <SchemaConverter
-        open={schemaImporterOpen}
-        onClose={() => setSchemaImporterOpen(false)}
-        onSave={(schema: string) => {
-          console.log('[ConfigRoot] Schema converted:', schema);
-          // For now, just log the schema - you can implement the logic to add it to the document later
-          setSchemaImporterOpen(false);
-        }}
-      />
     </div>
   );
 };

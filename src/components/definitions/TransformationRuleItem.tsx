@@ -45,32 +45,6 @@ const getFunctionDef = (name: string) => {
   return functions.find((f: any) => f?.name === name);
 };
 
-// Map YAML output types to InferredType
-const mapOutputTypeToInferredType = (outputType: string): InferredType => {
-  switch (outputType) {
-    case "int":
-    case "integer":
-      return "integer";
-    case "double":
-    case "float":
-    case "number":
-      return "number";
-    case "bool":
-    case "boolean":
-      return "boolean";
-    case "string":
-      return "string";
-    case "array":
-      return "array";
-    case "object":
-      return "object";
-    case "date":
-      return "date";
-    default:
-      return "any";
-  }
-};
-
 // Parse transformation expression to highlight function names
 const parseTransformExpression = (expression: string): { text: string; isFunction: boolean }[] => {
   if (!expression) return [];
@@ -691,7 +665,7 @@ const TransformationRuleItemEditor: React.FC<TransformationRuleItemProps> = ({
       const outerFuncName = functionMatches[0]?.replace(/\s*\($/, "");
       const fnDef = getFunctionDef(outerFuncName);
       if (fnDef?.outputType) {
-        return mapOutputTypeToInferredType(fnDef.outputType);
+        return fnDef.outputType as InferredType;
       }
     }
     return sourceType;
@@ -753,6 +727,14 @@ const TransformationRuleItemEditor: React.FC<TransformationRuleItemProps> = ({
     console.log('=== END TARGET FIELD OPTIONS ===');
   };
 
+  // Suggestions for function names based on input
+  const matchingFunctions = useMemo(() => {
+    const q = (transform || "").trim();
+    if (!q) return fnNames;
+    const name = q.split(/\(|\s/)[0] || "";
+    return fnNames.filter((f) => f.toLowerCase().includes(name.toLowerCase()));
+  }, [transform]);
+
   // Handle transformation change
   const handleTransformChange = (value: string) => {
     onChange({ transform: value });
@@ -811,10 +793,11 @@ const TransformationRuleItemEditor: React.FC<TransformationRuleItemProps> = ({
             <div className="flex-1">
               <div className="relative group">
                 <input
-                  className="w-full border rounded px-2 py-1 text-sm font-mono"
+                  className="w-full border border-gray-200 dark:border-[rgb(52_52_52)] rounded px-2 py-1 text-sm font-mono bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                   value={transform || ""}
                   onChange={(e) => handleTransformChange(e.target.value)}
                   placeholder="$ or function($)"
+                  list="function-suggestions"
                   style={{
                     background: 'transparent',
                     position: 'relative',
@@ -828,7 +811,7 @@ const TransformationRuleItemEditor: React.FC<TransformationRuleItemProps> = ({
                   {transformTokens.map((token, idx) => (
                     <span
                       key={idx}
-                      className={token.isFunction ? "text-blue-600 font-semibold" : "text-transparent"}
+                      className={token.isFunction ? "text-blue-600 dark:text-blue-400 font-semibold" : "text-transparent"}
                     >
                       {token.text}
                     </span>
@@ -873,7 +856,7 @@ const TransformationRuleItemEditor: React.FC<TransformationRuleItemProps> = ({
             <div className="flex items-center justify-end mb-3">
               <button
                 onClick={addListMapping}
-                className="flex items-center gap-1 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
+                className="flex items-center gap-1 px-2 py-1 text-xs text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors"
               >
                 <Plus className="w-3 h-3" />
                 Add Field Mapping
@@ -919,7 +902,7 @@ const TransformationRuleItemEditor: React.FC<TransformationRuleItemProps> = ({
                         {parseTransformExpression(mapping.transform || "").map((token, idx) => (
                           <span
                             key={idx}
-                            className={token.isFunction ? "text-blue-600 font-semibold" : "text-transparent"}
+                            className={token.isFunction ? "text-blue-600 dark:text-blue-400 font-semibold" : "text-transparent"}
                           >
                             {token.text}
                           </span>
@@ -986,6 +969,13 @@ const TransformationRuleItemEditor: React.FC<TransformationRuleItemProps> = ({
           ))}
         </datalist>
       </div>
+
+      {/* Datalist for function suggestions */}
+      <datalist id="function-suggestions">
+        {matchingFunctions.map((fn) => (
+          <option key={fn} value={`${fn}($)`} />
+        ))}
+      </datalist>
 
       {/* Fixed tooltip container at bottom left of viewport */}
       <div 

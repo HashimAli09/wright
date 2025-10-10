@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { Plus, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import TransformationRuleItemEditor, { type ListMapping } from "../definitions/TransformationRuleItem";
 import mappingFunctions from "../../res/mapping-functions.yaml";
 import { type Transformations, type TransformationRule } from "../../domain/Types";
@@ -44,38 +44,20 @@ const toListMappings = (arr?: TransformationRule[] | ListMapping[]): ListMapping
 };
 
 const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, value, onCancel, onSave, sourceSchema, targetSchema, sourceFormat = "xml", targetFormat = "json" }) => {
-  const [activeTab, setActiveTab] = useState<'body' | 'headers'>('body');
-  const [headerRules, setHeaderRules] = useState<Array<TransformationRule>>([]);
-  const [bodyRules, setBodyRules] = useState<Array<TransformationRule>>([]);
-  const [showFunctionsList, setShowFunctionsList] = useState<boolean>(false);
+  const [rules, setRules] = useState<Array<TransformationRule>>([]);
+  const [isFunctionsOpen, setIsFunctionsOpen] = useState<boolean>(false);
   
-  const [headerValidation, setHeaderValidation] = useState<Record<number, boolean>>({});
-  const [bodyValidation, setBodyValidation] = useState<Record<number, boolean>>({});
-
-  const [initialized, setInitialized] = useState<boolean>(false);
+  const [rulesValidation, setRulesValidation] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
-    if (!open) {
-      setInitialized(false);
-      return;
-    }
-    
-    // Only initialize rules when dialog first opens, not when value changes due to schema edits
-    if (!initialized) {
-      const v = value || {};
-      setHeaderRules(Array.isArray((v as Transformations).headerRules)
-        ? (v as Transformations).headerRules.map(toEditorRule)
-        : []);
-      setBodyRules(Array.isArray((v as Transformations).bodyRules)
-        ? (v as Transformations).bodyRules.map(toEditorRule)
-        : []
-      );
-      setActiveTab('body');
-      setHeaderValidation({});
-      setBodyValidation({});
-      setInitialized(true);
-    }
-  }, [open, value, initialized]);
+    if (!open) return;
+    const v = value || {};
+    setRules(Array.isArray((v as any).rules)
+      ? (v as any).rules.map(toEditorRule)
+      : []
+    );
+    setRulesValidation({});
+  }, [open, value]);
 
   const sourceFieldOptions = useMemo(() => {
     if (!open) return [] as string[];
@@ -387,85 +369,24 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
       return false;
     }
     
-    const headerRulesValid = headerRules.every((_, idx) => 
-      headerValidation[idx] !== false
+    const rulesValid = rules.every((_, idx) => 
+      rulesValidation[idx] !== false
     );
     
-    const bodyRulesValid = bodyRules.every((_, idx) => 
-      bodyValidation[idx] !== false
-    );
-    
-    return headerRulesValid && bodyRulesValid;
-  }, [sourceSchema, headerRules, bodyRules, headerValidation, bodyValidation]);
-
-  const handleHeaderValidationChange = useCallback((index: number, isValid: boolean) => {
-    setHeaderValidation(prev => ({ ...prev, [index]: isValid }));
-  }, []);
+    return rulesValid;
+  }, [sourceSchema, rules, rulesValidation]);
 
   const handleBodyValidationChange = useCallback((index: number, isValid: boolean) => {
-    setBodyValidation(prev => ({ ...prev, [index]: isValid }));
+    setRulesValidation(prev => ({ ...prev, [index]: isValid }));
   }, []);
-
-  const handleDeleteAllMappings = () => {
-    setHeaderRules([]);
-    setBodyRules([]);
-    setHeaderValidation({});
-    setBodyValidation({});
-  };
-
-  const handleFillTargetFields = () => {
-    // Get currently mapped target fields
-    const currentTargetFields = new Set([
-      ...headerRules.map(r => r.output?.trim()).filter(Boolean),
-      ...bodyRules.map(r => r.output?.trim()).filter(Boolean)
-    ]);
-
-    // Find missing target fields
-    const missingTargetFields = targetFieldOptions.filter(field => 
-      !currentTargetFields.has(field)
-    );
-
-    // Add new body rules for missing target fields
-    const newBodyRules = missingTargetFields.map(field => ({
-      input: "",
-      output: field,
-      transform: "$",
-      listMappings: []
-    }));
-
-    setBodyRules(prev => [...prev, ...newBodyRules]);
-  };
-
-  const handleFillSourceFields = () => {
-    // Get currently mapped source fields
-    const currentSourceFields = new Set([
-      ...headerRules.map(r => r.input?.trim()).filter(Boolean),
-      ...bodyRules.map(r => r.input?.trim()).filter(Boolean)
-    ]);
-
-    // Find missing source fields
-    const missingSourceFields = sourceFieldOptions.filter(field => 
-      !currentSourceFields.has(field)
-    );
-
-    // Add new body rules for missing source fields
-    const newBodyRules = missingSourceFields.map(field => ({
-      input: field,
-      output: "",
-      transform: "$",
-      listMappings: []
-    }));
-
-    setBodyRules(prev => [...prev, ...newBodyRules]);
-  };
 
   const handleSave = () => {
     const inputId = (value as Transformations)?.inputId ?? "";
     const outputId = (value as Transformations)?.outputId ?? "";
-    const payload: Transformations = {
+    const payload = {
       inputId,
       outputId,
-      headerRules: headerRules
+      rules: rules
         .filter(r => (r.input || '').trim() && (r.output || '').trim())
         .map(r => ({
           input: r.input.trim(),
@@ -473,15 +394,7 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
           ...(r.transform ? { transform: r.transform } : {}),
           ...(r.listMappings && r.listMappings.length > 0 ? { listMappings: r.listMappings } : {})
         })),
-      bodyRules: bodyRules
-        .filter(r => (r.input || '').trim() && (r.output || '').trim())
-        .map(r => ({
-          input: r.input.trim(),
-          output: r.output?.trim() ?? "",
-          ...(r.transform ? { transform: r.transform } : {}),
-          ...(r.listMappings && r.listMappings.length > 0 ? { listMappings: r.listMappings } : {})
-        })),
-    };
+    } as unknown as Transformations;
 
 
 
@@ -493,10 +406,10 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/30" onClick={onCancel} />
-      <div className="relative bg-white rounded shadow-xl w-[min(900px,95vw)] h-[80vh] flex flex-col">
+      <div className="relative bg-white dark:bg-gray-800 rounded shadow-xl w-[min(900px,95vw)] h-[80vh] flex flex-col">
         <div className="px-4 py-3 border-b flex items-center justify-between">
           <div>
-            <div className="font-semibold text-gray-900">Transformations</div>
+            <div className="font-semibold text-gray-900 dark:text-gray-100">Transformations</div>
             {(!sourceSchema || sourceSchema.trim() === '{}' || sourceSchema.trim() === '') && (
               <div className="text-xs text-gray-500 mt-1">
                 Target response schema must be defined first
@@ -505,81 +418,27 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
           </div>
           <div className="flex items-center gap-2">
             <button
-              className="px-2 py-1 text-xs bg-red-100 text-red-700 rounded hover:bg-red-200"
-              onClick={handleDeleteAllMappings}
-              title="Delete all mappings"
+              className="px-2 py-1 text-sm bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300"
+              onClick={() => setIsFunctionsOpen(true)}
             >
-              Delete All
-            </button>
-            <button
-              className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200"
-              onClick={handleFillTargetFields}
-              disabled={targetFieldOptions.length === 0}
-              title="Fill all target fields"
-            >
-              Fill Targets
-            </button>
-            <button
-              className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200"
-              onClick={handleFillSourceFields}
-              disabled={sourceFieldOptions.length === 0}
-              title="Fill all source fields"
-            >
-              Fill Sources
-            </button>
-            <button
-              className="px-2 py-1 text-sm bg-gray-100 rounded hover:bg-gray-200"
-              onClick={onCancel}
-            >
-              Close
-            </button>
-          </div>
-        </div>
-
-        <div className="px-4 pt-3 border-b">
-          <div className="flex items-center justify-between">
-            <div className="inline-flex bg-gray-100 rounded p-1">
-              <button
-                className={`px-3 py-1.5 text-sm rounded ${activeTab === 'body' ? 'bg-white shadow' : 'text-gray-600 hover:text-gray-900'}`}
-                onClick={() => setActiveTab('body')}
-              >
-                Body
-              </button>
-              <button
-                className={`px-3 py-1.5 text-sm rounded ${activeTab === 'headers' ? 'bg-white shadow' : 'text-gray-600 hover:text-gray-900'}`}
-                onClick={() => setActiveTab('headers')}
-              >
-                Headers
-              </button>
-            </div>
-            <button
-              className="flex items-center gap-1 px-2 py-1 text-sm bg-gray-100 rounded hover:bg-gray-200"
-              onClick={() => setShowFunctionsList(prev => !prev)}
-            >
-              {showFunctionsList ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
               Functions
             </button>
+            <button
+              className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-black dark:text-gray-100"
+              onClick={onCancel}
+              title="Close"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        {showFunctionsList && (
-          <div className="px-4 py-3 border-b bg-gray-50">
-            <div className="text-xs font-semibold text-gray-700 mb-2">Available Functions</div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-32 overflow-y-auto">
-              {((mappingFunctions as any)?.functions || []).map((fn: any, idx: number) => (
-                <div key={idx} className="text-xs">
-                  <div className="font-mono text-blue-600">{fn.signature}</div>
-                  <div className="text-gray-600">{fn.description}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
-        <div className="p-4 overflow-auto text-sm text-gray-700 space-y-6 flex-1">
+        <div className="p-4 overflow-auto text-sm text-gray-700 dark:text-gray-300 space-y-6 flex-1">
           {/* Show warning if sourceSchema is empty */}
           {(!sourceSchema || sourceSchema.trim() === '{}' || sourceSchema.trim() === '') && (
-            <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4">
+            <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-md p-4">
               <div className="flex">
                 <div className="flex-shrink-0">
                   <svg className="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
@@ -587,10 +446,10 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
                   </svg>
                 </div>
                 <div className="ml-3">
-                  <h3 className="text-sm font-medium text-yellow-800">
+                  <h3 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
                     Target Response Schema Required
                   </h3>
-                  <div className="mt-2 text-sm text-yellow-700">
+                  <div className="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
                     <p>
                       The target response schema is empty or invalid. You need to define the target response schema first before creating transformations.
                     </p>
@@ -616,67 +475,17 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
             </div>
           )}
           
-          {activeTab === 'headers' ? (
-            <div>
-              <div className="space-y-2">
-                {/* Show message if no source fields available for headers */}
-                {sourceFieldOptions.length === 0 && (
-                  <div className="text-sm text-gray-500 italic text-center py-4">
-                    No source fields available. The target response schema needs to be defined first.
-                  </div>
-                )}
-                
-                {headerRules.map((r, i) => (
-                  <TransformationRuleItemEditor
-                    key={i}
-                    mode="header"
-                    input={r.input}
-                    output={r.output ?? ""}
-                    transform={r.transform ?? "$"}
-                    listMappings={toListMappings(r.listMappings)}
-                    onChange={(patch) => {
-                      setHeaderRules(prev => prev.map((x, idx) => idx === i ? toEditorRule({
-                        ...x,
-                        ...patch,
-                        listMappings: patch.listMappings
-                          ? patch.listMappings.map(lm => toEditorRule({
-                              input: lm.sourceField ?? "",
-                              output: lm.targetField ?? "",
-                              transform: lm.transform ?? "$",
-                              listMappings: []
-                            }))
-                          : x.listMappings,
-                      }) : x));
-                    }}
-                    onRemove={() => setHeaderRules(prev => prev.filter((_, idx) => idx !== i))}
-                    sourceOptions={[]}
-                    targetOptions={targetFieldOptions}
-                    sourceSchema={sourceSchema}
-                    targetSchema={targetSchema}
-                    sourceFormat="json"
-                    targetFormat={targetFormat}
-                    onValidationChange={(isValid) => handleHeaderValidationChange(i, isValid)}
-                  />
-                ))}
-                <button 
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-gray-200 rounded hover:bg-gray-300" 
-                  onClick={() => setHeaderRules(prev => [...prev, { input: "", output: "", transform: "$", listMappings: [] }])}
-                >
-                  <Plus className="w-3 h-3" /> Add header rule
-                </button>
-              </div>
-            </div>
-          ) : (
+          {
             <div>
               <div className="space-y-2">
                 {/* Show message if no source fields available */}
                 {sourceFieldOptions.length === 0 && (
-                  <div className="text-sm text-gray-500 italic text-center py-4">
+                  <div className="text-sm text-gray-500 dark:text-gray-400 italic text-center py-4">
                     No source fields available. The target response schema needs to be defined first.
                   </div>
                 )}
                 
-                {bodyRules.map((r, i) => (
+                {rules.map((r, i) => (
                   <TransformationRuleItemEditor
                     key={i}
                     mode="body"
@@ -685,7 +494,7 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
                     transform={r.transform ?? "$"}
                     listMappings={toListMappings(r.listMappings)}
                     onChange={(patch) => {
-                      setBodyRules(prev => prev.map((x, idx) => idx === i ? toEditorRule({
+                      setRules(prev => prev.map((x, idx) => idx === i ? toEditorRule({
                         ...x,
                         ...patch,
                         listMappings: patch.listMappings
@@ -698,7 +507,7 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
                           : x.listMappings,
                       }) : x));
                     }}
-                    onRemove={() => setBodyRules(prev => prev.filter((_, idx) => idx !== i))}
+                    onRemove={() => setRules(prev => prev.filter((_, idx) => idx !== i))}
                     sourceOptions={sourceFieldOptions}
                     targetOptions={targetFieldOptions}
                     sourceSchema={sourceSchema}
@@ -709,19 +518,56 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
                   />
                 ))}
                 <button 
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-gray-200 rounded hover:bg-gray-300" 
-                  onClick={() => setBodyRules(prev => [...prev, { input: "", output: "", transform: "$", listMappings: [] }])}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-gray-200 dark:bg-gray-700 rounded hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300" 
+                  onClick={() => setRules(prev => [...prev, { input: "", output: "", transform: "$", listMappings: [] }])}
                 >
-                  <Plus className="w-3 h-3" /> Add body rule
+                  <Plus className="w-3 h-3" /> Add rule
                 </button>
               </div>
             </div>
-          )}
+          }
         </div>
 
-        <div className="px-4 py-3 border-t flex items-center justify-end gap-2">
+        {/* Functions Modal */}
+        {isFunctionsOpen && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center">
+            <div className="absolute inset-0 bg-black/40" onClick={() => setIsFunctionsOpen(false)} />
+            <div className="relative bg-white dark:bg-gray-800 rounded shadow-xl w-[min(700px,95vw)] h-[70vh] flex flex-col">
+              <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                <div className="font-semibold text-gray-900 dark:text-gray-100">Available Functions</div>
+                <button
+                  className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400"
+                  onClick={() => setIsFunctionsOpen(false)}
+                  aria-label="Close Functions"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 overflow-auto text-sm text-gray-700 dark:text-gray-300 space-y-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {((mappingFunctions as any)?.functions || []).map((fn: any, idx: number) => (
+                    <div key={idx} className="border border-gray-200 dark:border-gray-700 rounded p-2 bg-gray-50 dark:bg-gray-700">
+                      <div className="font-mono text-blue-600 dark:text-blue-400 text-xs">{fn.signature}</div>
+                      <div className="text-gray-800 dark:text-gray-200 text-sm font-medium">{fn.title || fn.name}</div>
+                      <div className="text-gray-600 dark:text-gray-400 text-xs">{fn.description}</div>
+                      {(fn.inputType || fn.outputType) && (
+                        <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                          {fn.inputType ? `input: ${fn.inputType}` : ''}
+                          {fn.inputType && fn.outputType ? ' • ' : ''}
+                          {fn.outputType ? `output: ${fn.outputType}` : ''}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-end gap-2">
           <button
-            className="px-3 py-1.5 text-sm bg-gray-200 rounded hover:bg-gray-300"
+            className="px-3 py-1.5 text-sm bg-gray-200 dark:bg-gray-700 rounded hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300"
             onClick={onCancel}
           >
             Cancel
@@ -729,23 +575,20 @@ const TransformationsDialog: React.FC<TransformationsDialogProps> = ({ open, val
           <button
             className={`px-3 py-1.5 text-sm rounded transition-colors ${
               allRulesValid 
-                ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                : 'bg-orange-500 text-white hover:bg-orange-600'
+                ? 'bg-gray-100 dark:bg-gray-600 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-500' 
+                : 'bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
             }`}
             onClick={handleSave}
+            disabled={!allRulesValid}
             title={
               !sourceSchema || sourceSchema.trim() === '{}' || sourceSchema.trim() === '' 
-                ? 'Save transformations (target response schema recommended)'
-                : allRulesValid 
-                  ? 'Save transformations'
-                  : 'Save transformations (with validation warnings)'
+                ? 'Target response schema must be defined first'
+                : 'All transformation rules must be valid'
             }
           >
             {!sourceSchema || sourceSchema.trim() === '{}' || sourceSchema.trim() === '' 
-              ? 'Save (No Schema)' 
-              : allRulesValid 
-                ? 'Save'
-                : 'Save (Warnings)'
+              ? 'Schema Required' 
+              : 'Save'
             }
           </button>
         </div>

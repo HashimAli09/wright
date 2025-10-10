@@ -18,7 +18,7 @@ interface ResponseItemEditorProps {
   // Optional extra actions to show next to the editor (e.g., Transformations)
   extraActions?: React.ReactNode;
   // Callback to auto-create missing transformations
-  onAutoCreateTransformations?: (responseId: string, responseCode: string) => void;
+  onAutoCreateTransformations?: (responseId: string) => void;
 }
 
 const ResponseItemEditor: React.FC<ResponseItemEditorProps> = ({ 
@@ -38,9 +38,9 @@ const ResponseItemEditor: React.FC<ResponseItemEditorProps> = ({
   // Helper function to auto-resolve transformations
   const autoResolveTransformations = useCallback(() => {
     if (!item.transformations && onAutoCreateTransformations) {
-      onAutoCreateTransformations(item.id, item.code);
+      onAutoCreateTransformations(item.id);
     }
-  }, [item.id, item.code, item.transformations, onAutoCreateTransformations]);
+  }, [item.id, item.transformations, onAutoCreateTransformations]);
 
   // Auto-resolve transformations when component mounts or item changes
   React.useEffect(() => {

@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState, useEffect } from "react";
 import * as YAML from "yaml";
 // Switch to Ajv 2020-12 for mapping schema validation
 import Ajv2020, { ErrorObject } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import FileManager from "./FilesList";
 import DocumentEditor, { type OpenFile } from "./ConfigRoot";
+import SchemaConverter from "./dialogs/SchemaConverter";
 // Use local schema from src/schemas
 import mappingSchema from "@/schemas/adapter-mapping.schema.json";
 
@@ -15,6 +16,19 @@ import mappingSchema from "@/schemas/adapter-mapping.schema.json";
 const MappingStudio: React.FC = () => {
   const [openFiles, setOpenFiles] = useState<OpenFile[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
+  const [schemaImporterOpen, setSchemaImporterOpen] = useState(false);
+
+  // Listen for schema importer events from TopAppBar
+  useEffect(() => {
+    const handleOpenSchemaImporter = () => {
+      setSchemaImporterOpen(true);
+    };
+
+    window.addEventListener('openSchemaImporter', handleOpenSchemaImporter);
+    return () => {
+      window.removeEventListener('openSchemaImporter', handleOpenSchemaImporter);
+    };
+  }, []);
 
   // Resolve schema once from local import
   const schemaObj = useMemo(() => {
@@ -142,7 +156,7 @@ const MappingStudio: React.FC = () => {
   );
 
   return (
-    <div className="w-full">
+    <div className="w-full h-full">
       {/* Show File Manager if no active file */}
       {!activeFile && (
         <>
@@ -157,8 +171,20 @@ const MappingStudio: React.FC = () => {
           onSave={onSaveFile}
           onClose={() => setActivePath(null)}
           onContentChange={onContentChange}
+          onOpenSchemaImporter={() => setSchemaImporterOpen(true)}
         />
       )}
+
+      {/* Schema Converter Dialog */}
+      <SchemaConverter
+        open={schemaImporterOpen}
+        onClose={() => setSchemaImporterOpen(false)}
+        onSave={(schema: string) => {
+          console.log('[MappingStudio] Schema converted:', schema);
+          // For now, just log the schema - you can implement the logic to add it to the document later
+          setSchemaImporterOpen(false);
+        }}
+      />
     </div>
   );
 };

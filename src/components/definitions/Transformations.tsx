@@ -15,8 +15,7 @@ export interface TransformationRule {
 export interface Transformations {
   inputId: string;
   outputId: string;
-  headerRules: TransformationRule[];
-  bodyRules: TransformationRule[];
+  rules: TransformationRule[];
 }
 
 interface TransformationsProps {
@@ -42,7 +41,7 @@ const TransformationsEditor: React.FC<TransformationsProps> = ({
   sourceFormat = "json",
   targetFormat = "json",
 }) => {
-  const [activeTab, setActiveTab] = useState<"header" | "body">("body");
+  const [activeTab, setActiveTab] = useState<"body">("body");
 
   const handleInputIdChange = (inputId: string) => {
     onChange({
@@ -58,59 +57,37 @@ const TransformationsEditor: React.FC<TransformationsProps> = ({
     });
   };
 
-  const handleHeaderRulesChange = (headerRules: TransformationRule[]) => {
+  const handleBodyRulesChange = (rules: TransformationRule[]) => {
     onChange({
       ...transformations,
-      headerRules,
+      rules,
     });
   };
 
-  const handleBodyRulesChange = (bodyRules: TransformationRule[]) => {
-    onChange({
-      ...transformations,
-      bodyRules,
-    });
-  };
-
-  const addRule = (type: "header" | "body") => {
+  const addRule = () => {
     const newRule: TransformationRule = {
       input: "",
       output: "",
       transform: "$",
       listMappings: [],
     };
-
-    if (type === "header") {
-      handleHeaderRulesChange([...transformations.headerRules, newRule]);
-    } else {
-      handleBodyRulesChange([...transformations.bodyRules, newRule]);
-    }
+    handleBodyRulesChange([...(transformations.rules || []), newRule]);
   };
 
-  const updateRule = (type: "header" | "body", index: number, patch: Partial<TransformationRule>) => {
-    const rules = type === "header" ? transformations.headerRules : transformations.bodyRules;
+  const updateRule = (index: number, patch: Partial<TransformationRule>) => {
+    const rules = transformations.rules || [];
     const updated = [...rules];
     updated[index] = { ...updated[index], ...patch };
-
-    if (type === "header") {
-      handleHeaderRulesChange(updated);
-    } else {
-      handleBodyRulesChange(updated);
-    }
+    handleBodyRulesChange(updated);
   };
 
-  const removeRule = (type: "header" | "body", index: number) => {
-    const rules = type === "header" ? transformations.headerRules : transformations.bodyRules;
+  const removeRule = (index: number) => {
+    const rules = transformations.rules || [];
     const updated = rules.filter((_, i) => i !== index);
-
-    if (type === "header") {
-      handleHeaderRulesChange(updated);
-    } else {
-      handleBodyRulesChange(updated);
-    }
+    handleBodyRulesChange(updated);
   };
 
-  const currentRules = activeTab === "header" ? transformations.headerRules : transformations.bodyRules;
+  const currentRules = transformations.rules || [];
 
   return (
     <div className="space-y-4">
@@ -149,45 +126,17 @@ const TransformationsEditor: React.FC<TransformationsProps> = ({
         </div>
       </div>
 
-      {/* Tab Navigation */}
-      <div className="border-b border-gray-200">
-        <div className="flex gap-4">
-          <button
-            type="button"
-            onClick={() => setActiveTab("header")}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === "header"
-                ? "border-blue-500 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            Header Rules ({transformations.headerRules.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("body")}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === "body"
-                ? "border-blue-500 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            Body Rules ({transformations.bodyRules.length})
-          </button>
-        </div>
-      </div>
+      {/* No tabs: single rules list */}
 
       {/* Rules Section */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="text-md font-medium text-gray-900">
-            {activeTab === "header" ? "Header" : "Body"} Transformation Rules
-          </h4>
+          <h4 className="text-md font-medium text-gray-900">Transformation Rules</h4>
           {!readOnly && (
             <button
               type="button"
-              onClick={() => addRule(activeTab)}
-              className="flex items-center gap-2 px-3 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:ring-2 focus:ring-blue-500"
+              onClick={() => addRule()}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors focus:ring-2 focus:ring-gray-500"
             >
               <Plus className="w-4 h-4" />
               Add Rule
@@ -208,13 +157,13 @@ const TransformationsEditor: React.FC<TransformationsProps> = ({
             {currentRules.map((rule, index) => (
               <TransformationRuleItemEditor
                 key={index}
-                mode={activeTab}
+                mode={"body"}
                 input={rule.input}
                 output={rule.output || ""}
                 transform={rule.transform || "$"}
                 listMappings={rule.listMappings || []}
-                onChange={(patch) => updateRule(activeTab, index, patch)}
-                onRemove={() => removeRule(activeTab, index)}
+                onChange={(patch) => updateRule(index, patch)}
+                onRemove={() => removeRule(index)}
                 sourceOptions={sourceOptions}
                 targetOptions={targetOptions}
                 sourceSchema={sourceSchema}

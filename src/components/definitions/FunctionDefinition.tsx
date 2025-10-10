@@ -168,7 +168,7 @@ const FunctionDefinitionList: React.FC<FunctionDefinitionListProps> = ({
           <button
             type="button"
             onClick={addFunction}
-            className="flex items-center gap-2 px-3 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:ring-2 focus:ring-blue-500"
+            className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded border border-gray-200 transition-colors focus:ring-2 focus:ring-gray-500"
           >
             <Plus className="w-4 h-4" />
             Add Function

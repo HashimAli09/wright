@@ -1,8 +1,7 @@
 export interface Transformations {
   inputId: string;
   outputId: string;
-  headerRules: TransformationRule[];
-  bodyRules: TransformationRule[];
+  rules: TransformationRule[];
 }
 
 export interface TransformationRule {
@@ -21,7 +20,6 @@ export interface SchemaDefinition {
 
 export interface ResponseItem {
   id: string;
-  code: string;
   status?: string;
   schema?: SchemaDefinition;
   transformations?: Transformations;
@@ -39,7 +37,6 @@ export interface Mapping {
   enabled?: boolean;
   title?: string;
   description?: string;
-  flagged?: boolean;
   kind: "SOAP-to-REST" | "REST-to-REST";
   source: {
     type?: "SOAP" | "REST";
@@ -47,16 +44,16 @@ export interface Mapping {
     method: String,
     path?: string;
     request: RequestItem;
-    responses?: ResponseItem[];
+    response?: ResponseItem;
   };
-  target: {
+  targets: Array<{
     type?: "SOAP" | "REST";
     soapAction?: string;
     method: String,
     path?: string;
     request: RequestItem;
-    responses?: ResponseItem[];
-  };
+    response?: ResponseItem;
+  }>;
 }
 
 export interface Group {
@@ -84,7 +81,6 @@ export interface FunctionDefinition {
 export interface Document {
   version?: number;
   root: any[] | Group;
-  functions?: FunctionDefinition[];
 }
 
 

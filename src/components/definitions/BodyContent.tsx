@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Wand2 } from "lucide-react";
+import { AlertTriangle, FileText, Table as TableIcon, ChevronRight, ChevronDown } from "lucide-react";
 import Ajv, { ErrorObject } from "ajv";
 
 export type BodyFormat = "json" | "xml";
@@ -19,6 +19,14 @@ interface BodyContentProps {
   validateAsSchema?: boolean;
   // Optional extra actions to render on the right of the header next to Pretty.
   extraActions?: React.ReactNode;
+  // Optional content to render on the left, before the label.
+  leftActions?: React.ReactNode;
+  // When true, preview mode will render editable fields for values instead of plain text
+  allowTransformInputs?: boolean;
+  // Optional list of source field options for transformation input path suggestions
+  transformSourceOptions?: string[];
+  // Optional schema type change handler (used when validateAsSchema is true)
+  onSchemaTypeChange?: (next: BodyFormat) => void;
 }
 
 const BodyContent: React.FC<BodyContentProps> = ({ 
@@ -28,9 +36,24 @@ const BodyContent: React.FC<BodyContentProps> = ({
   placeholder, 
   schema, 
   validateAsSchema = false, 
-  extraActions
+  extraActions,
+  leftActions,
+  allowTransformInputs = false,
+  transformSourceOptions = [],
+  onSchemaTypeChange,
 }) => {
-  // Pretty formatters
+  // Raw/Preview toggle (default to preview for all uses)
+  const [viewMode, setViewMode] = useState<"preview" | "raw">("preview");
+
+  // Auto-pretty when entering Raw mode
+  useEffect(() => {
+    if (viewMode === "raw") {
+      onPretty();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode]);
+
+  // Pretty formatters (used when in Raw if user pastes minified)
   const onPretty = useCallback(() => {
     if (format === "json") {
       try {
@@ -252,106 +275,604 @@ const BodyContent: React.FC<BodyContentProps> = ({
     }
   }, []);
 
+  // ---------- Schema Preview helpers ----------
+  type SchemaRow = {
+    keyPath: string;
+    name: string;
+    type: string;
+    required: boolean;
+    description?: string;
+    defaultValue?: any;
+    depth: number;
+    isContainer?: boolean;
+  };
+
+  const buildJsonSchemaRows = useCallback((root: any): SchemaRow[] => {
+    const rows: SchemaRow[] = [];
+    const walk = (schemaNode: any, path: string, name: string, required: boolean, depth: number) => {
+      const nodeType = Array.isArray(schemaNode?.type) ? schemaNode.type.join("|") : (schemaNode?.type || "");
+      const description = schemaNode?.description;
+      const defaultValue = schemaNode?.default;
+      const rowName = name || (path.split(".").pop() || "");
+      const isObject = schemaNode && schemaNode.type === "object" && schemaNode.properties;
+      const isArray = schemaNode && schemaNode.type === "array" && schemaNode.items;
+      const displayType = isArray ? `${Array.isArray(schemaNode.items?.type) ? schemaNode.items.type.join("|") : (schemaNode.items?.type || "object")}[]` : nodeType;
+      rows.push({ keyPath: path, name: rowName, type: displayType, required, description, defaultValue, depth, isContainer: Boolean(isObject || isArray) });
+
+      if (schemaNode && schemaNode.type === "object" && schemaNode.properties) {
+        const req: string[] = Array.isArray(schemaNode.required) ? schemaNode.required : [];
+        for (const propName of Object.keys(schemaNode.properties)) {
+          const child = schemaNode.properties[propName];
+          walk(child, path ? `${path}.${propName}` : propName, propName, req.includes(propName), depth + 1);
+        }
+      }
+
+      if (schemaNode && schemaNode.type === "array" && schemaNode.items) {
+        const items = schemaNode.items;
+        const childPath = path ? `${path}.__items__` : "__items__";
+        walk(items, childPath, "[item]", true, depth + 1);
+      }
+    };
+
+    walk(root, "root", root?.title || "root", true, 0);
+    return rows;
+  }, []);
+
+  const buildXsdRows = useCallback((xsdText: string): SchemaRow[] => {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xsdText, "application/xml");
+      if (doc.getElementsByTagName("parsererror").length > 0) return [];
+
+      const xsNSCandidates = [
+        "http://www.w3.org/2001/XMLSchema",
+        "http://www.w3.org/1999/XMLSchema",
+      ];
+
+      const schemaEl = Array.from(doc.getElementsByTagName("schema")).find(Boolean) ||
+        Array.from(doc.getElementsByTagNameNS(xsNSCandidates[0], "schema")).find(Boolean) ||
+        Array.from(doc.getElementsByTagNameNS(xsNSCandidates[1], "schema")).find(Boolean) ||
+        doc.documentElement;
+
+      const rows: SchemaRow[] = [];
+
+      const getAttr = (el: Element, name: string) => el.getAttribute(name) || el.getAttributeNS("", name);
+      const localName = (s?: string | null) => (s || "").split(":").pop() || "";
+      const elLocalName = (el: Element) => (el.localName || el.tagName.split(":").pop() || "").toLowerCase();
+
+      // Collect global complexTypes and elements by name
+      const complexTypeMap: Record<string, Element> = {};
+      const elementMap: Record<string, Element> = {};
+      Array.from(doc.querySelectorAll("complexType, xs\\:complexType")).forEach((ct) => {
+        const name = getAttr(ct as Element, "name");
+        if (name) complexTypeMap[localName(name)] = ct as Element;
+      });
+      Array.from(doc.querySelectorAll("element, xs\\:element")).forEach((el) => {
+        const name = getAttr(el as Element, "name");
+        if (name) elementMap[localName(name)] = el as Element;
+      });
+
+      const resolveComplexType = (typeName?: string | null): Element | null => {
+        if (!typeName) return null;
+        const key = localName(typeName);
+        return complexTypeMap[key] || null;
+      };
+
+      const resolveElement = (refName?: string | null): Element | null => {
+        if (!refName) return null;
+        const key = localName(refName);
+        return elementMap[key] || null;
+      };
+
+      const hasNestedElement = (el: Element): boolean => {
+        // Inline complexType or referenced complexType/element containing elements
+        const inlineCt = Array.from(el.children || []).find((c) => elLocalName(c) === "complextype") as Element | undefined;
+        if (inlineCt) {
+          const q = inlineCt.querySelector("element, xs\\:element");
+          if (q) return true;
+        }
+        const typeAttr = getAttr(el, "type");
+        const refAttr = getAttr(el, "ref");
+        const ct = resolveComplexType(typeAttr);
+        if (ct && ct.querySelector("element, xs\\:element")) return true;
+        const refEl = resolveElement(refAttr);
+        if (refEl) return hasNestedElement(refEl);
+        return Boolean(el.querySelector("element, xs\\:element"));
+      };
+
+      const walk = (el: Element, path: string, depth: number) => {
+        const tag = elLocalName(el);
+        const isElement = tag === "element";
+
+        let currentPath = path;
+        if (isElement) {
+          const name = getAttr(el, "name") || localName(getAttr(el, "ref")) || "element";
+          const typeAttr = getAttr(el, "type") || "";
+          const def = getAttr(el, "default") || getAttr(el, "fixed") || undefined;
+          const minOccurs = getAttr(el, "minOccurs");
+          const maxOccurs = getAttr(el, "maxOccurs");
+          const required = minOccurs ? Number(minOccurs) > 0 : true;
+          const container = hasNestedElement(el);
+          currentPath = path ? `${path}.${name}` : name;
+          const type = typeAttr || (container ? "complex" : "element");
+          const isArray = maxOccurs && (maxOccurs === "unbounded" || Number(maxOccurs) > 1);
+          const rowType = isArray ? `${type}[]` : type;
+          rows.push({ keyPath: currentPath, name, type: rowType, required, depth, description: undefined, defaultValue: def, isContainer: container });
+        }
+
+        // Dive into children for nested complexType/sequence
+        const children = Array.from(el.children || []);
+        let walked = false;
+        for (const child of children) {
+          const childTag = elLocalName(child);
+          if (childTag === "element" || childTag === "complextype" || childTag === "sequence" || childTag === "all" || childTag === "choice") {
+            walk(child as Element, currentPath, depth + (isElement ? 1 : 0));
+            walked = true;
+          }
+        }
+
+        // If no inline structure, try referenced complexType or ref element
+        if (!walked && isElement) {
+          const typeAttr = getAttr(el, "type");
+          const refAttr = getAttr(el, "ref");
+          const ct = resolveComplexType(typeAttr);
+          if (ct) {
+            walk(ct, currentPath, depth + 1);
+            walked = true;
+          }
+          if (!walked && refAttr) {
+            const refEl = resolveElement(refAttr);
+            if (refEl) {
+              walk(refEl, currentPath, depth + 1);
+            }
+          }
+        }
+      };
+
+      if (schemaEl) {
+        walk(schemaEl as Element, "", 0);
+      }
+
+      return rows;
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const schemaRows: SchemaRow[] | null = useMemo(() => {
+    // Determine where to read schema from for preview
+    // If editing a schema (validateAsSchema), preview the current value; otherwise, if a schema prop is provided, preview that.
+    const textForPreview = (validateAsSchema ? value : (schema || "")).trim();
+    if (!textForPreview) return null;
+    if (format === "json") {
+      try {
+        const parsed = JSON.parse(textForPreview);
+        return buildJsonSchemaRows(parsed);
+      } catch {
+        return null;
+      }
+    }
+    // XML/XSD
+    return buildXsdRows(textForPreview);
+  }, [format, value, schema, validateAsSchema, buildJsonSchemaRows, buildXsdRows]);
+
+  // Expanded state for preview tree
+  const [expandedPaths, setExpandedPaths] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!schemaRows) {
+      setExpandedPaths({});
+      return;
+    }
+    const next: Record<string, boolean> = {};
+    for (const r of schemaRows) {
+      if (r.isContainer) next[r.keyPath] = true;
+    }
+    setExpandedPaths(next);
+  }, [schemaRows]);
+
+  const isRowVisible = useCallback((row: SchemaRow) => {
+    const path = row.keyPath;
+    if (!path) return true;
+    const parts = path.split(".");
+    let current = "";
+    for (let i = 0; i < parts.length - 1; i++) {
+      current = current ? `${current}.${parts[i]}` : parts[i];
+      if (expandedPaths[current] === false) return false;
+    }
+    return true;
+  }, [expandedPaths]);
+
+  const visibleRows = useMemo(() => {
+    if (!schemaRows) return null;
+    return schemaRows.filter(isRowVisible);
+  }, [schemaRows, isRowVisible, expandedPaths]);
+
+  // ---------- Transform input pair (per-row) ----------
+  const [rowTransforms, setRowTransforms] = useState<Record<string, { input: string; expression: string }>>({});
+  useEffect(() => {
+    if (!schemaRows) return;
+    setRowTransforms((prev) => {
+      const next = { ...prev };
+      for (const r of schemaRows) {
+        if (!next[r.keyPath]) {
+          const defaultExpr = r.defaultValue === undefined
+            ? ""
+            : typeof r.defaultValue === "string"
+              ? r.defaultValue
+              : JSON.stringify(r.defaultValue);
+          next[r.keyPath] = { input: "#default", expression: defaultExpr };
+        }
+      }
+      return next;
+    });
+  }, [schemaRows]);
+
+  const setRowInput = useCallback((keyPath: string, inputValue: string) => {
+    setRowTransforms((prev) => {
+      const existing = prev[keyPath] || { input: "", expression: "" };
+      let nextExpr = existing.expression || "";
+      if (inputValue && inputValue !== "#default" && nextExpr === "") {
+        nextExpr = "$";
+      }
+      return { ...prev, [keyPath]: { input: inputValue, expression: nextExpr } };
+    });
+  }, []);
+
+  const setRowExpression = useCallback((keyPath: string, exprValue: string) => {
+    setRowTransforms((prev) => ({ ...prev, [keyPath]: { ...(prev[keyPath] || { input: "", expression: "" }), expression: exprValue } }));
+  }, []);
+
+  const parseTransformExpression = useCallback((expression: string): { text: string; isFunction: boolean }[] => {
+    if (!expression) return [];
+    const tokens: { text: string; isFunction: boolean }[] = [];
+    const functionPattern = /([a-zA-Z_]\w*)\s*\(/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = functionPattern.exec(expression)) !== null) {
+      if (match.index > lastIndex) {
+        tokens.push({ text: expression.slice(lastIndex, match.index), isFunction: false });
+      }
+      const funcName = match[1];
+      tokens.push({ text: funcName, isFunction: true });
+      lastIndex = match.index + funcName.length;
+    }
+    if (lastIndex < expression.length) {
+      tokens.push({ text: expression.slice(lastIndex), isFunction: false });
+    }
+    return tokens;
+  }, []);
+
+  // Helpers to update defaults in schema when editing in default mode
+  const updateJsonSchemaDefault = useCallback((jsonText: string, keyPath: string, newDefault: string): string => {
+    try {
+      const obj = JSON.parse(jsonText);
+      const parts = keyPath.split('.').filter(Boolean);
+      // remove optional leading 'root'
+      const idxStart = parts[0] === 'root' ? 1 : 0;
+      let node: any = obj;
+      for (let i = idxStart; i < parts.length; i++) {
+        const seg = parts[i];
+        if (seg === '__items__') {
+          node = node?.items;
+        } else {
+          node = node?.properties?.[seg];
+        }
+        if (!node) break;
+      }
+      if (node && typeof node === 'object') {
+        node.default = newDefault;
+        return JSON.stringify(obj, null, 2);
+      }
+      return jsonText;
+    } catch {
+      return jsonText;
+    }
+  }, []);
+
+  const updateXsdDefault = useCallback((xsdText: string, keyPath: string, newDefault: string): string => {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xsdText, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length > 0) return xsdText;
+      const parts = keyPath.split('.').filter(Boolean);
+      const startIdx = parts[0] === 'root' ? 1 : 0;
+      const targetNames = parts.slice(startIdx);
+      const elLocalName = (el: Element) => (el.localName || el.tagName.split(':').pop() || '').toLowerCase();
+      const getAttr = (el: Element, name: string) => el.getAttribute(name) || el.getAttributeNS('', name);
+      const setAttr = (el: Element, name: string, val: string) => el.setAttribute(name, val);
+
+      const matchesElementName = (el: Element, name: string) => (getAttr(el, 'name') || '') === name;
+
+      const walkFind = (el: Element, names: string[], depth: number): Element | null => {
+        if (depth >= names.length) return el;
+        const children = Array.from(el.querySelectorAll('element, xs\\:element')) as Element[];
+        for (const child of children) {
+          if (matchesElementName(child, names[depth])) {
+            // Dive inside this element for next segment
+            // Prefer inline complexType, else continue scanning under child
+            const inlineCt = Array.from(child.children || []).find((c) => elLocalName(c) === 'complextype') as Element | undefined;
+            if (inlineCt) {
+              const found = walkFind(inlineCt, names, depth + 1);
+              if (found) return found;
+            }
+            const found = walkFind(child, names, depth + 1);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+
+      const schemaEl = doc.getElementsByTagName('schema')[0] || doc.documentElement;
+      const target = walkFind(schemaEl as Element, targetNames, 0);
+      if (target) {
+        setAttr(target, 'default', newDefault);
+        const serializer = new XMLSerializer();
+        return serializer.serializeToString(doc);
+      }
+      return xsdText;
+    } catch {
+      return xsdText;
+    }
+  }, []);
+
+  // Hover tooltip (bottom-left) similar to TransformationRuleItem
+  const [hoverText, setHoverText] = useState<string>("");
+  const [hoverVisible, setHoverVisible] = useState<boolean>(false);
+  const showHover = useCallback((text: string) => {
+    setHoverText(text || "");
+    setHoverVisible(true);
+  }, []);
+  const hideHover = useCallback(() => setHoverVisible(false), []);
+
   return (
     <div className="space-y-2 h-full flex flex-col">
       <div className="flex items-center justify-between shrink-0">
-        <div className="text-sm text-gray-600">
-          {format === "xml" ? (
-            validateAsSchema ? (
-              <div className="flex items-center gap-2">
-                <a
-                  href="https://www.w3.org/TR/xmlschema-1/"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="underline hover:text-gray-800"
-                >
-                  XML Schema Definition (XSD)
-                </a>
-              </div>
-            ) : (
+        <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+          {leftActions}
+          {validateAsSchema ? (
+            <div className="flex items-center gap-2">
+              <select
+                className="px-1.5 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200"
+                value={format}
+                onChange={(e) => onSchemaTypeChange && onSchemaTypeChange(e.target.value as BodyFormat)}
+                title="Schema type"
+              >
+                <option value="json">JSON Schema</option>
+                <option value="xml">XML Schema</option>
+              </select>
+            </div>
+          ) : (
+            format === "xml" ? (
               <a
                 href="https://www.w3.org/TR/xml/"
                 target="_blank"
                 rel="noreferrer noopener"
-                className="underline hover:text-gray-800"
+                className="underline hover:text-gray-800 dark:hover:text-gray-200"
               >
                 XML instance
               </a>
-            )
-          ) : (
-            validateAsSchema ? (
-              <div className="flex items-center gap-2">
-                <a
-                  href="https://json-schema.org/"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="underline hover:text-gray-800"
-                >
-                  JSON Schema
-                </a>
-              </div>
             ) : (
               <a
                 href="https://www.json.org/json-en.html"
                 target="_blank"
                 rel="noreferrer noopener"
-                className="underline hover:text-gray-800"
+                className="underline hover:text-gray-800 dark:hover:text-gray-200"
               >
                 JSON
               </a>
             )
           )}
         </div>
+
+        {/* Bottom-left hover tooltip for full values */}
+        <div 
+          className={`fixed bottom-4 left-4 px-3 py-2 bg-gray-800 text-white text-sm rounded shadow-lg transition-opacity duration-200 pointer-events-none z-[99999] ${hoverVisible ? 'opacity-100' : 'opacity-0'}`}
+          style={{ maxWidth: '50vw', wordBreak: 'break-word' }}
+        >
+          {hoverText}
+        </div>
         <div className="flex items-center gap-2">
           {(format === "json" || format === "xml") && (
-            <button 
-              className="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded" 
-              onClick={onPretty} 
-              type="button"
-              title="Pretty format"
-            >
-              <Wand2 className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                className={`flex items-center gap-1 px-1.5 py-1 text-xs rounded ${viewMode === "preview" ? "bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100" : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}
+                onClick={() => setViewMode("preview")}
+                type="button"
+                title="Preview"
+              >
+                <TableIcon className="w-4 h-4" />
+                Preview
+              </button>
+              <button
+                className={`flex items-center gap-1 px-1.5 py-1 text-xs rounded ${viewMode === "raw" ? "bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100" : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}
+                onClick={() => setViewMode("raw")}
+                type="button"
+                title="Raw"
+              >
+                <FileText className="w-4 h-4" />
+                Raw
+              </button>
+            </div>
           )}
           {extraActions}
         </div>
       </div>
 
-      <div className="relative w-full h-full min-h-[12rem] flex-1 font-mono text-sm">
-        {/* Highlight layer */}
-        <pre
-          ref={preRef}
-          className="absolute inset-0 m-0 overflow-auto whitespace-pre-wrap break-words rounded border px-2 py-1 text-gray-900 bg-gray-50 pointer-events-none"
-          aria-hidden="true"
-        >
-          <code dangerouslySetInnerHTML={{ __html: highlighted }} />
-        </pre>
+      {viewMode === "raw" ? (
+        <div className="relative w-full h-full min-h-[12rem] flex-1 font-mono text-sm">
+          {/* Highlight layer */}
+          <pre
+            ref={preRef}
+            className="absolute inset-0 m-0 overflow-auto whitespace-pre-wrap break-words rounded border border-gray-200 dark:border-[rgb(52_52_52)] px-2 py-1 text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 pointer-events-none"
+            aria-hidden="true"
+          >
+            <code dangerouslySetInnerHTML={{ __html: highlighted }} />
+          </pre>
 
-        {/* Textarea editor (transparent text to reveal highlight; caret visible) */}
-        <textarea
-          ref={taRef}
-          className="relative w-full h-full min-h-[12rem] rounded px-2 py-1 text-transparent placeholder:text-gray-400 bg-transparent border-none outline-none focus:outline-none focus:ring-0 selection:bg-blue-200 selection:text-transparent"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onScroll={onScroll}
-          spellCheck={false}
-          placeholder={
-            placeholder || (format === "json" ? "{ }" : "<root></root>")
-          }
-          style={{ caretColor: "#111827" }}
-        />
+          {/* Textarea editor (transparent text to reveal highlight; caret visible) */}
+          <textarea
+            ref={taRef}
+            className="relative w-full h-full min-h-[12rem] rounded px-2 py-1 text-transparent placeholder:text-gray-400 bg-transparent border-none outline-none focus:outline-none focus:ring-0 selection:bg-blue-200 selection:text-transparent"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onScroll={onScroll}
+            spellCheck={false}
+            placeholder={
+              placeholder || (format === "json" ? "{ }" : "<root></root>")
+            }
+            style={{ caretColor: "#111827" }}
+          />
 
-        {/* Warning icon overlay */}
-        {validationError && (
-          <div className="absolute top-1.5 right-1.5" title={validationError}>
-            <AlertTriangle className="w-4 h-4 text-amber-600 drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]" />
-          </div>
-        )}
-      </div>
+          {/* Warning icon overlay */}
+          {validationError && (
+            <div className="absolute top-1.5 right-1.5" title={validationError}>
+              <AlertTriangle className="w-4 h-4 text-amber-600 drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]" />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="relative w-full h-full min-h-[12rem] flex-1 text-xs">
+          {!visibleRows && (
+            <div className="w-full h-full min-h-[12rem] rounded border border-gray-200 dark:border-[rgb(52_52_52)] px-3 py-2 text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800">
+              No schema available to preview.
+            </div>
+          )}
+          {visibleRows && (
+            <div className="overflow-auto rounded border border-gray-200 dark:border-[rgb(52_52_52)] bg-gray-50 dark:bg-gray-800">
+              <div className="min-w-full text-left">
+                {visibleRows.map((row, idx) => (
+                  <div key={idx} className="flex items-stretch relative">
+                    <div className="flex-1 px-3 py-1.5 flex items-center gap-1">
+                      <div style={{ width: row.depth * 16 }} />
+                      {row.isContainer ? (
+                        <button
+                          type="button"
+                          className="p-0.5 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                          onClick={() => setExpandedPaths(prev => ({ ...prev, [row.keyPath]: !prev[row.keyPath] }))}
+                          title={expandedPaths[row.keyPath] === false ? "Expand" : "Collapse"}
+                        >
+                          {expandedPaths[row.keyPath] === false ? (
+                            <ChevronRight className="w-4 h-4" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4" />
+                          )}
+                        </button>
+                      ) : (
+                        <div className="w-4 h-4" />
+                      )}
+                      <span className="font-mono text-blue-600 dark:text-blue-400 text-xs">{row.name}</span>
+                      <span className="font-mono text-gray-500 dark:text-gray-400 text-xs opacity-70">:{row.type || (format === "json" ? "" : "element")}</span>
+                    </div>
+                    <div className="px-3 py-1.5 flex items-center justify-end">
+                      {allowTransformInputs ? (
+                        (() => {
+                          const isArray = (row.type || "").endsWith("[]");
+                          const isObject = (row.type || "") === "object" || (format === "xml" && (row.type || "").startsWith("complex"));
+                          if (isObject) {
+                            return null;
+                          }
+                          if (isArray) {
+                            return (
+                              <div className="flex items-center overflow-x-auto max-w-full">
+                                <div className="flex items-stretch border border-gray-200 dark:border-[rgb(52_52_52)] rounded bg-white dark:bg-gray-700 overflow-hidden">
+                                  <input
+                                    list="transform-source-options"
+                                    className={`w-[120px] shrink-0 px-2 py-1 text-xs font-mono border-none outline-none bg-transparent ${((rowTransforms[row.keyPath]?.input || '') === '#default') ? 'text-gray-500' : ''}`}
+                                    value={(rowTransforms[row.keyPath]?.input) || ""}
+                                    onChange={(e) => setRowInput(row.keyPath, e.target.value)}
+                                    onBlur={(e) => {
+                                      const val = (rowTransforms[row.keyPath]?.input || "").trim();
+                                      if (val === "") {
+                                        setRowTransforms((prev) => ({
+                                          ...prev,
+                                          [row.keyPath]: { input: "#default", expression: prev[row.keyPath]?.expression || "" }
+                                        }));
+                                      }
+                                    }}
+                                    placeholder="source path or default"
+                                    onMouseEnter={() => showHover(rowTransforms[row.keyPath]?.input || "")}
+                                    onMouseLeave={hideHover}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div className="flex items-center overflow-x-auto max-w-full">
+                              <div className="flex items-stretch border rounded bg-white overflow-hidden">
+                                <input
+                                  list="transform-source-options"
+                                  className={`w-[120px] shrink-0 px-2 py-1 text-xs font-mono border-none outline-none bg-transparent ${((rowTransforms[row.keyPath]?.input || '') === '#default') ? 'text-gray-500' : ''}`}
+                                  value={(rowTransforms[row.keyPath]?.input) || ""}
+                                  onChange={(e) => setRowInput(row.keyPath, e.target.value)}
+                                  placeholder="source path or default"
+                                  onMouseEnter={() => showHover(rowTransforms[row.keyPath]?.input || "")}
+                                  onMouseLeave={hideHover}
+                                />
+                                <div className="w-px bg-gray-200" />
+                                <input
+                                  className="min-w-[150px] px-2 py-1 text-xs font-mono border-none outline-none bg-transparent"
+                                  value={(rowTransforms[row.keyPath]?.expression) || ""}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setRowExpression(row.keyPath, val);
+                                    // If path is '#default', update schema default immediately
+                                    if ((rowTransforms[row.keyPath]?.input || '') === '#default') {
+                                      if (validateAsSchema) {
+                                        const updated = format === 'json'
+                                          ? updateJsonSchemaDefault(value || '', row.keyPath, val)
+                                          : updateXsdDefault(value || '', row.keyPath, val);
+                                        onChange(updated);
+                                      } else if (schema) {
+                                        const updated = format === 'json'
+                                          ? updateJsonSchemaDefault(schema, row.keyPath, val)
+                                          : updateXsdDefault(schema, row.keyPath, val);
+                                        // When editing instance with a schema prop, push updated schema back via onChange only if validateAsSchema, else ignore
+                                      }
+                                    }
+                                  }}
+                                  placeholder="$ or function($) or default value"
+                                  onMouseEnter={() => showHover(rowTransforms[row.keyPath]?.expression || "")}
+                                  onMouseLeave={hideHover}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })()
+                      ) : (
+                        <span className="text-xs text-gray-900 dark:text-gray-100 font-mono" onMouseEnter={() => showHover(
+                          row.defaultValue === undefined
+                            ? ""
+                            : typeof row.defaultValue === "string"
+                            ? row.defaultValue
+                            : JSON.stringify(row.defaultValue)
+                        )} onMouseLeave={hideHover}>
+                          {row.defaultValue === undefined
+                            ? ""
+                            : typeof row.defaultValue === "string"
+                            ? row.defaultValue
+                            : JSON.stringify(row.defaultValue)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="absolute bottom-0 left-0 right-0 h-px bg-gray-200 dark:bg-[rgb(52_52_52)] pointer-events-none" />
+                  </div>
+                ))}
+                {/* datalist for source path suggestions */}
+                <datalist id="transform-source-options">
+                  {transformSourceOptions.map((opt) => (
+                    <option key={opt} value={opt} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Visible validation message */}
-      {validationError && (
-        <div className="text-xs text-amber-700">{validationError}</div>
+      {viewMode === "raw" && validationError && (
+        <div className="text-xs text-amber-700 dark:text-amber-400">{validationError}</div>
       )}
 
       <style jsx>{`
@@ -369,3 +890,6 @@ const BodyContent: React.FC<BodyContentProps> = ({
 };
 
 export default BodyContent;
+
+// Fixed tooltip container at bottom-left of viewport (shared hover)
+// Note: Placed outside component to avoid scrolling issues; component renders its content below

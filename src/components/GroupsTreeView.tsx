@@ -344,7 +344,6 @@ const GroupsTreeView: React.FC<GroupsTreeViewProps> = ({
     enabled: true,
     title,
     description: '',
-    flagged: true,
     kind: 'REST-to-REST',
     source: {
       type: 'REST',
@@ -356,20 +355,36 @@ const GroupsTreeView: React.FC<GroupsTreeViewProps> = ({
           body: '{}'
         }
       },
-      responses: []
-    },
-    target: {
-      type: 'REST',
-      method: 'POST' as String,
-      path: '/target/path',
-      request: {
+      response: {
+        id: generateId(),
+        status: '',
         schema: {
           type: 'JSON',
           body: '{}'
         }
-      },
-      responses: []
-    }
+      }
+    },
+    targets: [
+      {
+        type: 'REST',
+        method: 'POST' as String,
+        path: '/target/path',
+        request: {
+          schema: {
+            type: 'JSON',
+            body: '{}'
+          }
+        },
+        response: {
+          id: generateId(),
+          status: '200',
+          schema: {
+            type: 'JSON',
+            body: '{}'
+          }
+        }
+      }
+    ]
   });
 
   // Add item to tree - now directly through the controller
@@ -444,7 +459,6 @@ const GroupsTreeView: React.FC<GroupsTreeViewProps> = ({
             id: generateId(),
             title: `${item.title} (Copy)`,
             enabled: true,
-            flagged: true
           };
           
           // Add the duplicated mapping right after the original
@@ -595,25 +609,25 @@ const GroupsTreeView: React.FC<GroupsTreeViewProps> = ({
   };
 
   return (
-    <div className="w-80 shrink-0 border rounded h-full min-h-0 flex flex-col" ref={addMenuRef}>
+    <div className="w-full h-full min-h-0 flex flex-col" ref={addMenuRef}>
       <div className="p-2 border-b flex items-center gap-2">
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Search"
-          className="flex-1 border rounded px-2 py-1 text-sm text-gray-900"
+          className="flex-1 rounded px-2 py-1 text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-[rgb(52_52_52)]"
         />
         <div className="flex items-center gap-1">
           <button
             onClick={expandAll}
-            className="p-1 rounded border hover:bg-gray-50 text-gray-600 hover:text-gray-900"
+            className="p-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
             title="Expand all groups"
           >
             <ChevronsDown className="w-4 h-4" />
           </button>
           <button
             onClick={collapseAll}
-            className="p-1 rounded border hover:bg-gray-50 text-gray-600 hover:text-gray-900"
+            className="p-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
             title="Collapse all groups"
           >
             <ChevronsUp className="w-4 h-4" />
@@ -621,22 +635,22 @@ const GroupsTreeView: React.FC<GroupsTreeViewProps> = ({
           <div className="relative" ref={addMenuRef}>
             <button
               onClick={() => setShowAddMenu(!showAddMenu)}
-              className="p-1 rounded border hover:bg-gray-50 text-gray-600 hover:text-gray-900"
+              className="p-1 rounded hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
               title="Add new item"
             >
               <Plus className="w-4 h-4" />
             </button>
             {showAddMenu && (
-              <div className="absolute right-0 top-full mt-1 bg-white border rounded shadow-lg z-10 min-w-32">
+              <div className="absolute right-0 top-full mt-1 bg-white dark:bg-gray-800 rounded shadow-lg z-10 min-w-32 border border-gray-200 dark:border-[rgb(52_52_52)]">
                 <button
                   onClick={() => addItem('group')}
-                  className="w-full text-left px-3 py-2 text-sm text-black hover:bg-gray-50"
+                  className="w-full text-left px-3 py-2 text-sm text-black dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700"
                 >
                   Add Group
                 </button>
                 <button
                   onClick={() => addItem('mapping')}
-                  className="w-full text-left px-3 py-2 text-sm text-black hover:bg-gray-50"
+                  className="w-full text-left px-3 py-2 text-sm text-black dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700"
                 >
                   Add Mapping
                 </button>
@@ -645,7 +659,7 @@ const GroupsTreeView: React.FC<GroupsTreeViewProps> = ({
           </div>
         </div>
       </div>
-      <div className="flex-1 overflow-auto px-1.5 scrollbar-light">
+      <div className="flex-1 overflow-auto scrollbar-light min-w-0">
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
@@ -655,9 +669,9 @@ const GroupsTreeView: React.FC<GroupsTreeViewProps> = ({
         >
           <SortableContext items={filtered.map((item: Group | Mapping) => item.id)} strategy={verticalListSortingStrategy}>
             {filtered.length === 0 ? (
-              <div className="text-sm text-gray-500 p-2">No mappings or groups</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400 p-2">No mappings or groups</div>
             ) : (
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 min-w-max">
                 {renderTree(filtered)}
               </div>
             )}
@@ -665,7 +679,7 @@ const GroupsTreeView: React.FC<GroupsTreeViewProps> = ({
           
           <DragOverlay>
             {draggedItem ? (
-              <div className="bg-white border rounded shadow-lg p-2 opacity-80">
+              <div className="bg-white rounded shadow-lg p-2 opacity-80">
                 <div className="flex items-center gap-2">
                   {draggedItem.type === 'group' ? (
                     <Folder className="w-5 h-5 text-blue-600" />

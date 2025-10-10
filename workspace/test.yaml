@@ -1,0 +1,34 @@
+version: 1
+root:
+  - id: root-group
+    type: group
+    title: root
+    children:
+      - id: 54ab19b5-efe6-4ba4-855c-527a2cffe4ea
+        type: group
+        title: New Group
+        description: ""
+        children:
+          - id: edf29cf5-49dc-4edf-8639-51b4cdad260c
+            type: mapping
+            title: source_path_To_target_path
+            description: ""
+            kind: REST-to-REST
+            source:
+              type: REST
+              method: POST
+              path: /source/path
+              request:
+                schema:
+                  type: JSON
+                  body: "{}"
+              responses: []
+            target:
+              type: REST
+              method: POST
+              path: /target/path
+              request:
+                schema:
+                  type: JSON
+                  body: "{}"
+              responses: []

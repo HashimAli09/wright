@@ -1,4 +1,4 @@
-// filepath: /Users/hashim/Desktop/ais-workspace/adapter-utility/src/components/RequestTypeToggle.tsx
+// filepath: /Users/hashim/hashline-workspace/wright/src/components/definitions/RequestTypeToggle.tsx
 "use client";
 
 import React from "react";
@@ -16,7 +16,7 @@ const RequestTypeToggle: React.FC<RequestTypeToggleProps> = ({ value, onChange }
       {(["REST", "SOAP"] as RequestType[]).map((t) => (
         <button
           key={t}
-          className={`px-2 py-1 ${value === t ? "bg-blue-600 text-white" : "bg-white text-gray-700 hover:bg-gray-50"}`}
+          className={`px-2 py-1 ${value === t ? "bg-gray-100 text-gray-900 border border-gray-300" : "bg-white text-gray-700 hover:bg-gray-50 border border-gray-200"}`}
           onClick={() => onChange(t)}
           type="button"
         >

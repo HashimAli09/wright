@@ -1,5 +1,5 @@
 import React from "react";
-import { Folder, ChevronDown, ChevronRight, MoreVertical, Flag } from "lucide-react";
+import { Folder, ChevronDown, ChevronRight, MoreVertical } from "lucide-react";
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
@@ -30,21 +30,8 @@ const TreeNode: React.FC<TreeNodeProps> = ({
   onAddMapping,
   onDuplicateMapping,
 }) => {
-  // Helper function to count flagged mappings in a group
-  const countFlaggedMappings = (group: any): number => {
-    if (!group.children || !Array.isArray(group.children)) return 0;
-    
-    let count = 0;
-    for (const child of group.children) {
-      if (child.type === "mapping" && child.flagged) {
-        count++;
-      } else if (child.type === "group") {
-        count += countFlaggedMappings(child);
-      }
-    }
-    return count;
-  };
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [isHovered, setIsHovered] = React.useState(false);
   // Use unique IDs for each node's menu to prevent conflicts
   const menuId = `menu-${item.id}`;
   const buttonId = `button-${item.id}`;
@@ -162,13 +149,15 @@ const TreeNode: React.FC<TreeNodeProps> = ({
     return (
       <div 
         ref={setNodeRef}
-        style={{ ...style, marginLeft: level * 16 }}
+        style={style}
         {...attributes}
         {...listeners}
-        className={`${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`w-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
       >
         <div 
-          className={`flex items-center cursor-pointer px-2 py-1 rounded text-xs ${isSelected ? "bg-blue-100 border border-blue-300" : "hover:bg-gray-50"} ${isDragging ? 'opacity-50' : ''} ${isRootGroup ? 'bg-gray-100 border border-gray-200' : ''}`}
+          className={`flex items-center cursor-pointer px-2 py-1 text-xs w-full ${isSelected ? "bg-blue-100 dark:bg-blue-900" : "hover:bg-gray-50 dark:hover:bg-gray-700"} ${isDragging ? 'opacity-50' : ''} ${isRootGroup ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
           onClick={(e: React.MouseEvent) => {
             // ignore clicks that originate from the menu area
             const el = e.target as HTMLElement;
@@ -196,37 +185,26 @@ const TreeNode: React.FC<TreeNodeProps> = ({
             }
           }}
         >
-          <button 
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle && onToggle(item.id);
-            }}
-            className="p-0.5"
-          >
-            {isExpanded ? <ChevronDown className="w-3 h-3 text-black" /> : <ChevronRight className="w-3 h-4 text-black" />}
-          </button>
-          <Folder className={`w-3 h-3 ${isRootGroup ? 'text-gray-500' : 'text-black'}`} />
-          <span className={`ml-1 font-medium text-xs truncate ${isRootGroup ? 'text-gray-600 italic' : 'text-black'}`}>
-            {isRootGroup ? 'Root' : (item.title || item.id)}
-          </span>
+          <div className="flex items-center gap-2 w-full min-w-0">
+            <div style={{ width: `${level * 16}px`, flexShrink: 0 }} />
+            <button 
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggle && onToggle(item.id);
+              }}
+              className="p-0.5 flex-shrink-0"
+            >
+              {isExpanded ? <ChevronDown className="w-3 h-3 text-black dark:text-gray-300" /> : <ChevronRight className="w-3 h-4 text-black dark:text-gray-300" />}
+            </button>
+            <Folder className={`w-3 h-3 flex-shrink-0 ${isRootGroup ? 'text-gray-500 dark:text-gray-400' : 'text-black dark:text-gray-300'}`} />
+            <span className={`ml-1 font-medium text-xs truncate flex-1 min-w-0 ${isRootGroup ? 'text-gray-600 dark:text-gray-400 italic' : 'text-black dark:text-gray-300'}`}>
+              {isRootGroup ? 'Root' : (item.title || item.id)}
+            </span>
 
-          <div className="ml-auto flex items-center gap-1">
-            {/* Flag count display for all groups */}
-            {(() => {
-              const flaggedCount = countFlaggedMappings(item);
-              if (flaggedCount > 0) {
-                return (
-                  <div className="flex items-center gap-1 px-1.5 py-0.5 bg-orange-100 rounded text-xs text-orange-700">
-                    <Flag className="w-3 h-3 fill-current" />
-                    <span>{flaggedCount}</span>
-                  </div>
-                );
-              }
-              return null;
-            })()}
+            <div className="ml-auto relative flex items-center gap-1">
             
-            {/* Only show menu for non-root groups */}
-            {!isRootGroup && (
+            {/* Only show menu for non-root groups, and only on hover or when selected */}
+            {!isRootGroup && (isHovered || isSelected) && (
               <>
                 <button
                   id={buttonId}
@@ -235,10 +213,10 @@ const TreeNode: React.FC<TreeNodeProps> = ({
                   className="p-0.5 menu-button"
                   aria-label="More"
                 >
-                  <MoreVertical className="w-3 h-3 text-black" />
+                  <MoreVertical className="w-3 h-3 text-black dark:text-gray-300" />
                 </button>
                 {menuOpen && (
-                  <div id={menuId} data-menu className="absolute right-0 mt-1 w-40 bg-white border rounded shadow z-50">
+                  <div id={menuId} data-menu className="absolute right-0 top-full mt-1 w-40 bg-white border rounded shadow z-50">
                     <button
                       className="w-full text-left px-2 py-1 hover:bg-blue-50 text-blue-600 hover:text-blue-700 border-b border-gray-100"
                       onClick={(e) => {
@@ -271,6 +249,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({
               </>
             )}
           </div>
+            </div>
         </div>
         {isExpanded && item.children && (
           <div>
@@ -308,10 +287,12 @@ const TreeNode: React.FC<TreeNodeProps> = ({
     return (
       <div
         ref={setNodeRef}
-        style={{ ...style, marginLeft: level * 16 }}
+        style={style}
         {...attributes}
         {...listeners}
-        className={`px-2 py-1 rounded cursor-grab text-xs ${isSelected ? "bg-blue-100 border border-blue-300" : "hover:bg-gray-50"} ${isDragging ? 'opacity-50 cursor-grabbing' : ''} ${item.enabled === false ? 'opacity-40' : ''}`}
+        className={`px-2 py-1 cursor-grab text-xs w-full ${isSelected ? "bg-blue-100 dark:bg-blue-900" : "hover:bg-gray-50 dark:hover:bg-gray-700"} ${isDragging ? 'opacity-50 cursor-grabbing' : ''} ${item.enabled === false ? 'opacity-40' : ''}`}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
         onClick={(e: React.MouseEvent) => {
           const el = e.target as HTMLElement;
           if (el.closest(`#${menuId}`) || el.closest(`#${buttonId}`)) return;
@@ -330,28 +311,27 @@ const TreeNode: React.FC<TreeNodeProps> = ({
           }
         }}
       >
-        <div className="flex items-center gap-2">
-          {/* Flag indicator for mapping */}
-          {item.flagged && (
-            <Flag className="w-3 h-3 text-orange-500 fill-current" />
-          )}
-          
-          <span className={`font-medium shrink-0 ${methodColor} text-xs`}>{method}</span>
-          <span className={`font-medium text-xs truncate ${item.enabled === false ? 'text-gray-500' : 'text-black'}`} style={{ maxWidth: "220px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <div className="flex items-center gap-2 w-full min-w-0">
+          <div style={{ width: `${level * 16}px`, flexShrink: 0 }} />
+          <span className={`font-medium flex-shrink-0 ${methodColor} text-xs`}>{method}</span>
+          <span className={`font-medium text-xs truncate flex-1 min-w-0 ${item.enabled === false ? 'text-gray-500 dark:text-gray-400' : 'text-black dark:text-gray-300'}`}>
             {item.title}
           </span>
 
           <div className="ml-auto relative flex-shrink-0">
-            <button
-              id={buttonId}
-              data-menu-button
-              onClick={handleMenuToggle}
-              className="p-0.5 menu-button"
-              aria-label="More"
-            >
-              <MoreVertical className="w-3 h-3 text-black" />
-            </button>
-            {menuOpen && (
+            {/* Only show menu on hover or when selected */}
+            {(isHovered || isSelected) && (
+              <button
+                id={buttonId}
+                data-menu-button
+                onClick={handleMenuToggle}
+                className="p-0.5 menu-button"
+                aria-label="More"
+              >
+                <MoreVertical className="w-3 h-3 text-black dark:text-gray-300" />
+              </button>
+            )}
+            {menuOpen && (isHovered || isSelected) && (
               <div 
                 id={menuId} 
                 data-menu 

@@ -1,10 +1,10 @@
-# Adapter Utility - Service-to-Service Mapping Configuration Builder
+# Wright - Service-to-Service Mapping Configuration Builder
 
 A comprehensive web application for building and managing adapter service mapping configurations between different API systems (SOAP, REST). This utility enables developers to create, edit, and validate complex transformation mappings with a visual interface and real-time validation.
 
 ## Overview
 
-The Adapter Utility is designed to simplify the creation of adapter service configurations that transform data between different API formats and protocols. It provides an intuitive interface for defining:
+The Wright application is designed to simplify the creation of adapter service configurations that transform data between different API formats and protocols. It provides an intuitive interface for defining:
 
 - **Service Mappings**: Transformations between SOAP and REST APIs, or REST-to-REST
 - **Schema Definitions**: Request/response schemas in XML (XSD) and JSON formats
@@ -36,12 +36,6 @@ root: # Root group containing all mappings
 - **SOAP-to-REST**: Transform SOAP web service calls to REST API endpoints
 - **REST-to-REST**: Transform between different REST API formats
 
-### Flagging System
-
-- **Mapping Flags**: Mark important mappings with an orange flag icon
-- **Group Counts**: View count of flagged mappings within each group
-- **Visual Indicators**: Flagged mappings show flag icon in tree view
-
 ### Enable/Disable System
 
 - **Mapping Toggle**: Enable or disable mappings with a checkbox
@@ -54,10 +48,17 @@ root: # Root group containing all mappings
 - **JSON Schemas**: JSON Schema for REST APIs
 - **Templates**: Reusable schema patterns with placeholder substitution
 
+### Functions Management
+
+- **Centralized Functions**: All transformation functions are defined in `src/res/mapping-functions.yaml`
+- **No Duplication**: Functions are no longer duplicated in individual mapping files
+- **Easy Maintenance**: Update functions in one place to apply across all mappings
+- **Runtime Loading**: Functions are loaded at runtime from the centralized file
+
 ### Transformation System
 
 - **Field Mapping**: Direct field-to-field transformations
-- **Function Library**: Built-in transformation functions (encryption, formatting, etc.)
+- **Function Library**: Built-in transformation functions (encryption, formatting, etc.) managed separately in `mapping-functions.yaml`
 - **Path Expressions**: XPath for XML, JSONPath for JSON
 - **List Mappings**: Array element transformations with horizontal layout and visual flow indicators
 
@@ -66,7 +67,7 @@ root: # Root group containing all mappings
 ### Directory Structure
 
 ```
-adapter-utility/
+wright/
 ├── src/
 │   ├── app/                    # Next.js app router
 │   │   ├── api/               # Server-side API endpoints
@@ -111,6 +112,7 @@ adapter-utility/
 - **Mapping Editor**: Comprehensive interface for editing mapping configurations
 - **Schema Management**: XML/JSON schema editing with template support
 - **Transformation Rules**: Visual editor for field mappings and transformations
+ - **Title Editing**: Mapping titles are user-defined. Double-click the title to edit. New mappings default to "New Mapping".
 
 #### Transformations.tsx
 - **Rule Management**: Header and body transformation rules
@@ -127,6 +129,7 @@ The application uses TypeScript interfaces defined in `src/domain/Types.ts`:
 - **Transformations**: Field-level mapping rules
 - **SchemaDefinition**: Request/response schema definitions
 - **FunctionDefinition**: Available transformation functions
+- **ResponseItem**: Single response per side; includes `id`, optional `status`, `schema`, and `transformations` (no `code`)
 
 ## Features
 
@@ -137,15 +140,13 @@ The application uses TypeScript interfaces defined in `src/domain/Types.ts`:
 - **Template System**: Reusable schema patterns with placeholder substitution
 - **Real-time Validation**: JSON Schema validation with immediate feedback
 - **Function Library**: Built-in transformation functions for common operations
-- **Mapping Flags**: Mark and track important mappings with visual indicators
-- **Group Analytics**: View counts of flagged mappings within groups
 - **Enable/Disable**: Toggle mapping functionality with visual feedback
 
 ### Transformation Functions
 
 The system includes a comprehensive library of transformation functions:
 
-- **Data Manipulation**: `toUpper()`, `toLower()`, `trim()`, `concat()`
+- **Data Manipulation**: `upper()`, `lower()`, `trim()`, `concat()`
 - **Mathematical**: `sum()`, `avg()`, `min()`, `max()`
 - **Array Operations**: `map()`, `filter()`, `reduce()`, `unique()`
 - **String Processing**: `substring()`, `replace()`, `split()`, `join()`
@@ -177,10 +178,10 @@ transformations:
           transform: "toString($)"
         - sourceField: ".name"
           targetField: ".fullName"
-          transform: "toUpper($)"
+          transform: "upper($)"
         - sourceField: ".email"
           targetField: ".contactEmail"
-          transform: "toLower($)"
+          transform: "lower($)"
 ```
 
 ### Schema Templates
@@ -198,10 +199,11 @@ Reusable schema patterns that can be applied to multiple mappings:
 1. **Open the Application**: Navigate to the main interface
 2. **Create File**: Use the "New" button to create a mapping configuration
 3. **Define Structure**: Set up groups and mappings in the hierarchical structure
-4. **Configure Source**: Define the source API (SOAP or REST)
-5. **Configure Target**: Define the target API format
-6. **Set Transformations**: Define field-level mapping rules
-7. **Validate**: Check schema compliance and transformation validity
+4. **Set Title**: New mappings start as "New Mapping"; double-click the title to rename
+5. **Configure Source**: Define the source API (SOAP or REST)
+6. **Configure Target**: Define the target API format
+7. **Set Transformations**: Define field-level mapping rules
+8. **Validate**: Check schema compliance and transformation validity
 
 ### Mapping Configuration Example
 
@@ -220,6 +222,12 @@ root:
         schema:
           type: "XML"
           body: "<xs:schema>...</xs:schema>"
+      response:
+        id: "<uuid>"
+        status: ""
+        schema:
+          type: "XML"
+          body: "<xs:schema>...</xs:schema>"
     target:
       type: "REST"
       method: "POST"
@@ -228,6 +236,12 @@ root:
         schema:
           type: "JSON"
           body: '{"$schema": "http://json-schema.org/draft-07/schema#", ...}'
+      response:
+        id: "<uuid>"
+        status: "200"
+        schema:
+          type: "JSON"
+          body: '{"type":"object"}'
     transformations:
       inputId: "source-request-id"
       outputId: "target-request-id"

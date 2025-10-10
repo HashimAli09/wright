@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { MoreVertical, Folder } from "lucide-react";
+import { MoreVertical, Folder, FileText, Layers } from "lucide-react";
 import { Group } from "../../domain/Types";
 
 interface GroupContentProps {
@@ -48,14 +48,21 @@ const GroupEditor: React.FC<GroupContentProps> = ({
   const totalMappings = countMappings(group.children || []);
 
   return (
-    <div className="w-full text-gray-900 flex flex-col min-h-full">
-      {/* Header with title and delete action */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-            <Folder className="w-5 h-5 text-blue-600" />
-          </div>
+    <div className="w-full text-gray-900 dark:text-gray-100 flex flex-col min-h-full">
+      {/* Row 1: Title and Menu */}
+      <div className="flex items-center justify-between pb-4 mb-6 border-b border-gray-200">
+        {/* Title - Reduced size to match configuration title */}
+        <div className="flex-1">
+          <input
+            type="text"
+            className="w-full text-xl font-semibold text-gray-900 dark:text-gray-100 bg-transparent border-none outline-none placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none"
+            value={group?.title || ""}
+            onChange={(e) => onUpdate({ title: e.target.value })}
+            placeholder="Enter group title"
+          />
         </div>
+        
+        {/* Menu options */}
         <div className="relative">
           <button
             data-menu-button
@@ -84,55 +91,70 @@ const GroupEditor: React.FC<GroupContentProps> = ({
         </div>
       </div>
 
-      {/* Content */}
-      <div className="space-y-6">
-        {/* Title Field */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Title
-          </label>
-          <input
-            type="text"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            value={group?.title || ""}
-            onChange={(e) => onUpdate({ title: e.target.value })}
-            placeholder="Enter group title"
-          />
+      {/* Row 2: Two-column layout */}
+      <div className="flex gap-8 flex-1">
+        {/* Column 1: Documentation (70% width) */}
+        <div className="w-[70%] flex flex-col">
+          {/* Tabs row */}
+          <div className="border-b mb-4">
+            <button className="px-3 py-1.5 text-sm rounded-t border-b-0 bg-white border-x border-t text-gray-900">
+              Overview
+            </button>
+          </div>
+          
+          {/* Tab content */}
+          <div className="flex-1">
+            <textarea
+              className="w-full text-gray-600 bg-transparent border-none outline-none placeholder:text-gray-400 focus:outline-none resize-none text-base leading-relaxed h-full hover:bg-gray-50 hover:border hover:border-gray-200 hover:rounded-md hover:px-3 hover:py-2 transition-all duration-200"
+              value={group?.description || ""}
+              onChange={(e) => onUpdate({ description: e.target.value })}
+              placeholder="Make things easier for your teammates with a complete group description."
+            />
+          </div>
         </div>
 
-        {/* Description Field */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Description
-          </label>
-          <textarea
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent min-h-24 resize-vertical"
-            value={group?.description || ""}
-            onChange={(e) => onUpdate({ description: e.target.value })}
-            placeholder="Enter group description"
-            rows={4}
-          />
-        </div>
-
-        {/* Group Info */}
-        <div className="bg-gray-50 rounded-lg p-4">
-          <h3 className="text-sm font-medium text-gray-700 mb-2">Group Information</h3>
-          <div className="space-y-1 text-sm text-gray-600">
-            <div className="flex justify-between">
-              <span>ID:</span>
-              <span className="font-mono">{group?.id}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Type:</span>
-              <span className="font-mono">{group?.type}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Total Mappings:</span>
-              <span className="font-semibold text-blue-600">{totalMappings} mappings</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Children:</span>
-              <span>{group?.children?.length || 0} items</span>
+        {/* Column 2: Stats (30% width) */}
+        <div className="w-[30%]">
+          <div className="space-y-3">
+            {/* Statistics with monotone icons */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 border border-gray-200 rounded flex items-center justify-center">
+                  <Folder className="w-4 h-4 text-gray-600" />
+                </div>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-lg text-gray-700">
+                    {group?.children?.filter(child => child.type === 'group').length || 0}
+                  </span>
+                  <span className="text-sm text-gray-500">
+                    {group?.children?.filter(child => child.type === 'group').length === 1 ? 'group' : 'groups'}
+                  </span>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 border border-gray-200 rounded flex items-center justify-center">
+                  <FileText className="w-4 h-4 text-gray-600" />
+                </div>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-lg text-gray-700">{totalMappings}</span>
+                  <span className="text-sm text-gray-500">
+                    {totalMappings === 1 ? 'mapping' : 'mappings'}
+                  </span>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 border border-gray-200 rounded flex items-center justify-center">
+                  <Layers className="w-4 h-4 text-gray-600" />
+                </div>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-lg text-gray-700">{group?.children?.length || 0}</span>
+                  <span className="text-sm text-gray-500">
+                    {group?.children?.length === 1 ? 'item' : 'items'}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

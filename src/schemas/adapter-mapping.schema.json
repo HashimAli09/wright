@@ -6,25 +6,9 @@
   "required": ["version", "root"],
   "properties": {
     "version": { "type": "integer", "minimum": 1 },
-    "root": { "$ref": "#/definitions/Group" },
-
-
-    "functions": { "type": "array", "items": { "$ref": "#/definitions/FunctionDefinition" } }
+    "root": { "$ref": "#/definitions/Group" }
   },
   "definitions": {
-    "FunctionDefinition": {
-      "type": "object",
-      "required": ["id", "title", "signature", "description", "inputType", "outputType"],
-      "properties": {
-        "id": { "type": "string" },
-        "title": { "type": "string" },
-        "signature": { "type": "string" },
-        "description": { "type": "string" },
-        "inputType": { "type": ["string", "null"] },
-        "outputType": { "type": ["string", "null"] }
-      },
-      "additionalProperties": false
-    },
     "SchemaDefinition": {
       "type": "object",
       "properties": {
@@ -55,10 +39,9 @@
       "properties": {
         "inputId": { "type": "string" },
         "outputId": { "type": "string" },
-        "headerRules": { "type": "array", "items": { "$ref": "#/definitions/TransformationRule" } },
-        "bodyRules": { "type": "array", "items": { "$ref": "#/definitions/TransformationRule" } }
+        "rules": { "type": "array", "items": { "$ref": "#/definitions/TransformationRule" } }
       },
-      "required": ["inputId", "outputId", "headerRules", "bodyRules"],
+      "required": ["inputId", "outputId", "rules"],
       "additionalProperties": false
     },
     "RequestObject": {
@@ -73,17 +56,15 @@
     },
     "ResponseItem": {
       "type": "object",
-      "required": ["id", "code"],
+      "required": ["id"],
       "properties": {
         "id": { "type": "string" },
-        "code": { "type": "string" },
         "status": { "type": "string" },
         "schema": { "$ref": "#/definitions/SchemaDefinition" },
         "transformations": { "$ref": "#/definitions/Transformations" }
       },
       "additionalProperties": true
     },
-    "ResponsesArray": { "type": "array", "items": { "$ref": "#/definitions/ResponseItem" } },
 
 
     "Group": {
@@ -103,39 +84,38 @@
     },
     "Mapping": {
       "type": "object",
-      "required": ["id", "kind", "source", "target"],
+      "required": ["id", "source", "targets"],
       "properties": {
         "id": { "type": "string" },
         "type": { "type": "string", "enum": ["mapping"] },
         "enabled": { "type": "boolean" },
         "title": { "type": "string" },
         "description": { "type": "string" },
-        "flagged": { "type": "boolean" },
-        "kind": { "enum": ["SOAP-to-REST", "REST-to-REST"] },
         "source": {
           "type": "object",
           "properties": {
             "type": { "enum": ["SOAP", "REST"] },
-            "soapAction": { "type": "string" },
             "path": { "type": "string" },
             "request": { "$ref": "#/definitions/RequestObject" },
-            "responses": { "$ref": "#/definitions/ResponsesArray" }
+            "response": { "$ref": "#/definitions/ResponseItem" }
           },
           "required": ["request"],
           "additionalProperties": false
         },
-        "target": {
-          "type": "object",
-          "properties": {
-            "type": { "enum": ["SOAP", "REST"] },
-            "soapAction": { "type": "string" },
-            "method": { "type": "string" },
-            "path": { "type": "string" },
-            "request": { "$ref": "#/definitions/RequestObject" },
-            "responses": { "$ref": "#/definitions/ResponsesArray" }
-          },
-          "required": ["request"],
-          "additionalProperties": false
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": { "enum": ["SOAP", "REST"] },
+              "method": { "type": "string" },
+              "path": { "type": "string" },
+              "request": { "$ref": "#/definitions/RequestObject" },
+              "response": { "$ref": "#/definitions/ResponseItem" }
+            },
+            "required": ["request"],
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false
