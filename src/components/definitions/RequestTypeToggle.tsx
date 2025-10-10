@@ -1,4 +1,4 @@
-// filepath: /Users/hashim/Desktop/ais-workspace/adapter-utility/src/components/RequestTypeToggle.tsx
+// filepath: /Users/hashim/hashline-workspace/wright/src/components/definitions/RequestTypeToggle.tsx
 "use client";
 
 import React from "react";

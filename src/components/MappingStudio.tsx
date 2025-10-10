@@ -8,7 +8,7 @@ import addFormats from "ajv-formats";
 import FileManager from "./FilesList";
 import DocumentEditor, { type OpenFile } from "./ConfigRoot";
 // Use local schema from src/schemas
-import mappingSchema from "@/schemas/adapter-mapping.schema.json";
+import mappingSchema from "@/schemas/wright-mapping.schema.json";
 
 // Removed remote SchemaFile loading; schema is imported locally
 
@@ -29,7 +29,7 @@ const MappingStudio: React.FC = () => {
     if (!schemaObj) return { ok: null, errors: null };
     try {
       const doc = YAML.parse(content || "{}");
-      // Use Ajv 2020 to honor $schema: 2020-12 in adapter-mapping.schema.json
+      // Use Ajv 2020 to honor $schema: 2020-12 in wright-mapping.schema.json
       const ajv = new Ajv2020({ allErrors: true, strict: false });
       addFormats(ajv);
       const validate = ajv.compile(schemaObj);
