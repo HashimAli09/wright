@@ -1,0 +1,144 @@
+{
+  "$id": "https://jsbl.com/schemas/adapter-mapping.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Adapter Mapping File",
+  "type": "object",
+  "required": ["version", "root"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "root": { "$ref": "#/definitions/Group" },
+
+
+    "functions": { "type": "array", "items": { "$ref": "#/definitions/FunctionDefinition" } }
+  },
+  "definitions": {
+    "FunctionDefinition": {
+      "type": "object",
+      "required": ["id", "title", "signature", "description", "inputType", "outputType"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "signature": { "type": "string" },
+        "description": { "type": "string" },
+        "inputType": { "type": ["string", "null"] },
+        "outputType": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "SchemaDefinition": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["XML", "JSON"] },
+
+        "body": { "type": "string" }
+      },
+      "required": ["type", "body"],
+      "additionalProperties": false
+    },
+
+    "TransformationRule": {
+      "type": "object",
+      "required": ["input"],
+      "properties": {
+      "input": { "type": "string" },
+      "output": { "type": ["string", "null"] },
+      "transform": { "type": ["string", "null"] },
+      "listMappings": {
+        "type": "array",
+        "items": { "$ref": "#/definitions/TransformationRule" }
+      }
+      },
+      "additionalProperties": false
+    },
+    "Transformations": {
+      "type": "object",
+      "properties": {
+        "inputId": { "type": "string" },
+        "outputId": { "type": "string" },
+        "headerRules": { "type": "array", "items": { "$ref": "#/definitions/TransformationRule" } },
+        "bodyRules": { "type": "array", "items": { "$ref": "#/definitions/TransformationRule" } }
+      },
+      "required": ["inputId", "outputId", "headerRules", "bodyRules"],
+      "additionalProperties": false
+    },
+    "RequestObject": {
+      "type": "object",
+      "required": ["id", "method", "type", "path", "schema"],
+      "properties": {
+        "id": { "type": "string" },
+        "schema": { "$ref": "#/definitions/SchemaDefinition" },
+        "transformations": { "$ref": "#/definitions/Transformations" }
+      },
+      "additionalProperties": false
+    },
+    "ResponseItem": {
+      "type": "object",
+      "required": ["id", "code"],
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "status": { "type": "string" },
+        "schema": { "$ref": "#/definitions/SchemaDefinition" },
+        "transformations": { "$ref": "#/definitions/Transformations" }
+      },
+      "additionalProperties": true
+    },
+    "ResponsesArray": { "type": "array", "items": { "$ref": "#/definitions/ResponseItem" } },
+
+
+    "Group": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["group"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "children": {
+          "type": "array",
+          "items": { "oneOf": [ { "$ref": "#/definitions/Mapping" }, { "$ref": "#/definitions/Group" } ] }
+        }
+      },
+      "required": ["type", "id", "children"],
+      "additionalProperties": false
+    },
+    "Mapping": {
+      "type": "object",
+      "required": ["id", "kind", "source", "target"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["mapping"] },
+        "enabled": { "type": "boolean" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "flagged": { "type": "boolean" },
+        "kind": { "enum": ["SOAP-to-REST", "REST-to-REST"] },
+        "source": {
+          "type": "object",
+          "properties": {
+            "type": { "enum": ["SOAP", "REST"] },
+            "soapAction": { "type": "string" },
+            "path": { "type": "string" },
+            "request": { "$ref": "#/definitions/RequestObject" },
+            "responses": { "$ref": "#/definitions/ResponsesArray" }
+          },
+          "required": ["request"],
+          "additionalProperties": false
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "type": { "enum": ["SOAP", "REST"] },
+            "soapAction": { "type": "string" },
+            "method": { "type": "string" },
+            "path": { "type": "string" },
+            "request": { "$ref": "#/definitions/RequestObject" },
+            "responses": { "$ref": "#/definitions/ResponsesArray" }
+          },
+          "required": ["request"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

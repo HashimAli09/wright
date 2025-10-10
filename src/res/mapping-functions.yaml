@@ -1,0 +1,144 @@
+# Supported Mapping Functions
+# This file defines all available functions for mapping transformations.
+
+functions:
+  - id: 550e8400-e29b-41d4-a716-446655440001
+    title: RSA Decrypt Function
+    name: RSADecrypt
+    signature: RSADecrypt(cipherText)
+    description: Decrypt with RSA (keyed in runtime)
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440002
+    title: AES Encrypt Function
+    name: AESEncrypt
+    signature: AESEncrypt(plainText)
+    description: Encrypt with AES (keyed in runtime)
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440004
+    title: Map ZBox To Nova Code Function
+    name: mapCode
+    signature: mapCode(code)
+    description: Maps response code from ZBox to Nova format
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440005
+    title: To String Function
+    name: toString
+    signature: toString(value)
+    description: Converts any value to string
+    inputType: any
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440006
+    title: To Integer Function
+    name: toInt
+    signature: toInt(value)
+    description: Converts string value to integer
+    inputType: string
+    outputType: int
+  - id: 550e8400-e29b-41d4-a716-446655440007
+    title: Take Last 6 Characters Function
+    name: takeLast6
+    signature: takeLast6(value)
+    description: Returns the last 6 characters of the input
+    inputType: any
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440008
+    title: To ISO Amount Format Function
+    name: toISOAmountFormat
+    signature: toISOAmountFormat(amount)
+    description: Converts string amount to ISO format
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440009
+    title: Expression Evaluation Function
+    name: exp
+    signature: exp(expression)
+    description: Evaluates a string expression that returns true or false
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440010
+    title: To Boolean Function
+    name: toBool
+    signature: toBool(value)
+    description: Converts string value to boolean
+    inputType: string
+    outputType: bool
+  - id: 550e8400-e29b-41d4-a716-446655440011
+    title: Format Date Function
+    name: formatDate
+    signature: formatDate(source, inputDateFormat, outputDateFormat)
+    description: Formats a date string from one format to another
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440012
+    title: Conditional Value Function
+    name: takeIf
+    signature: takeIf(exp, trueValue, falseValue)
+    description: Returns trueValue if exp is true, otherwise returns falseValue. Use '$' to reference input value or provide literal strings.
+    inputType: bool
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440013
+    title: To Double Function
+    name: toDouble
+    signature: toDouble(value)
+    description: Converts string value to double
+    inputType: string
+    outputType: double
+  - id: 550e8400-e29b-41d4-a716-446655440014
+    title: Time Difference Function
+    name: timeDiff
+    signature: timeDiff(field1, field2, dateFormat)
+    description: Calculates time difference between two date fields and returns as string. First two parameters are paths to date fields, third is the date format.
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440015
+    title: To Lower Case Function
+    name: toLower
+    signature: toLower(value)
+    description: Converts a string to lower case
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440016
+    title: To Upper Case Function
+    name: toUpper
+    signature: toUpper(value)
+    description: Converts a string to upper case
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440017
+    title: Sum Function
+    name: sum
+    signature: sum(value1, value2, ...)
+    description: Takes variable arguments, converts them from string to number, and returns the sum
+    inputType: string
+    outputType: double
+  - id: 550e8400-e29b-41d4-a716-446655440018
+    title: Subtract Function
+    name: subtract
+    signature: subtract(value1, value2, ...)
+    description: Takes variable arguments, converts them from string to number, and returns the difference
+    inputType: string
+    outputType: double
+  - id: 550e8400-e29b-41d4-a716-446655440019
+    title: First Name Function
+    name: firstName
+    signature: firstName(fullName)
+    description: Extracts the first name from a full name string
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440020
+    title: Last Name Function
+    name: lastName
+    signature: lastName(fullName)
+    description: Extracts the last name from a full name string
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440021
+    title: Length Function
+    name: len
+    signature: len(value)
+    description: Returns the length of a string
+    inputType: string
+    outputType: int

@@ -1,0 +1,87 @@
+version: 1
+root:
+  - id: test-group
+    type: group
+    title: Test Configuration
+    children:
+      - id: test-mapping
+        type: mapping
+        title: api_test_To_external_api
+        description: Test mapping for Open functionality
+        kind: REST-to-REST
+        source:
+          type: REST
+          method: GET
+          path: /api/test
+        target:
+          type: REST
+          method: POST
+          path: /external/api
+          timeoutMs: 5000
+        requestMap:
+          headers:
+            passThrough:
+              - Authorization
+          body: null
+        onResponse:
+          byStatus:
+            "200":
+              body:
+                result: $.response.data
+functions:
+  - id: 550e8400-e29b-41d4-a716-446655440001
+    title: RSA Decrypt Function
+    name: RSADecrypt
+    signature: RSADecrypt(cipherText)
+    description: Decrypt with RSA (keyed in runtime)
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440002
+    title: AES Encrypt Function
+    name: AESEncrypt
+    signature: AESEncrypt(plainText)
+    description: Encrypt with AES (keyed in runtime)
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440003
+    title: Map Nova To ZBox Code Function
+    name: mapNovaToZBoxCode
+    signature: mapNovaToZBoxCode(code)
+    description: Maps response code from Nova to ZBox format
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440004
+    title: Map ZBox To Nova Code Function
+    name: mapZBoxToNovaCode
+    signature: mapZBoxToNovaCode(code)
+    description: Maps response code from ZBox to Nova format
+    inputType: string
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440005
+    title: To String Function
+    name: toString
+    signature: toString(value)
+    description: Converts any value to string
+    inputType: any
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440006
+    title: To Integer Function
+    name: toInt
+    signature: toInt(value)
+    description: Converts string value to integer
+    inputType: string
+    outputType: int
+  - id: 550e8400-e29b-41d4-a716-446655440007
+    title: Take Last 6 Characters Function
+    name: takeLast6
+    signature: takeLast6(value)
+    description: Returns the last 6 characters of the input
+    inputType: any
+    outputType: string
+  - id: 550e8400-e29b-41d4-a716-446655440008
+    title: To ISO Amount Format Function
+    name: toISOAmountFormat
+    signature: toISOAmountFormat(amount)
+    description: Converts string amount to ISO format
+    inputType: string
+    outputType: string
