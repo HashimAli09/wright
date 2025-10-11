@@ -98,13 +98,6 @@ functions:
     description: Encrypt with AES (keyed in runtime)
     inputType: string
     outputType: string
-  - id: 550e8400-e29b-41d4-a716-446655440004
-    title: Map ZBox To Nova Code Function
-    name: mapCode
-    signature: mapCode(code)
-    description: Maps response code from ZBox to Nova format
-    inputType: string
-    outputType: string
   - id: 550e8400-e29b-41d4-a716-446655440005
     title: To String Function
     name: toString

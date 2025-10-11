@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { FilePlus, Trash2, Upload, FileText, FolderOpen } from "lucide-react";
-import * as Papa from "papaparse";
+import { FilePlus, Trash2, FileText, FolderOpen } from "lucide-react";
 import * as YAML from "yaml";
 import { Dialog } from "@headlessui/react";
 
@@ -18,7 +17,6 @@ interface FileManagerProps {
 
 const FileManager: React.FC<FileManagerProps> = ({ onOpenFile }) => {
   const [files, setFiles] = useState<ListedFile[]>([]);
-  const [csvImporting, setCsvImporting] = useState<boolean>(false);
   const [errorDialog, setErrorDialog] = useState<string | null>(null);
   const [errorDialogOpen, setErrorDialogOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -180,125 +178,6 @@ functions: ${YAML.stringify(functions)}
     }
   }, [onOpenFile]);
 
-  const onImportCsv = useCallback(async () => {
-    setCsvImporting(true);
-    try {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.accept = ".csv";
-      input.onchange = async () => {
-        const file = input.files?.[0];
-        if (!file) {
-          setCsvImporting(false);
-          return;
-        }
-        
-        Papa.parse(file, {
-          header: true,
-          skipEmptyLines: true,
-          complete: async (results) => {
-            const rows = results.data as Record<string, string>[];
-            const doc: { version: number; root: any[] } = { 
-              version: 1, 
-              root: [
-                {
-                  id: "root-group",
-                  type: "group",
-                  title: "root",
-                  children: []
-                }
-              ]
-            };
-            
-            rows.forEach((row: Record<string, string>, idx: number) => {
-              const endpoint = (row.endpoint || `/endpoint-${idx + 1}`).toString();
-              const id = endpoint
-                .replace(/[^a-zA-Z0-9]+/g, '-')
-                .replace(/^-+|-+$/g, '') || `mapping-${idx + 1}`;
-              
-              const bodyMap: Record<string, unknown> = {};
-              Object.entries(row).forEach(([key, value]) => {
-                if (key === 'endpoint') return;
-                if (!value) return;
-                if (key.startsWith('nova_') && typeof value === 'string' && value.startsWith('zbox_')) {
-                  const novaName = key.replace(/^nova_/, '');
-                  const zboxName = (value as string).replace(/^zbox_/, '');
-                  (bodyMap as Record<string, unknown>)[novaName] = `$.body.${zboxName}`;
-                }
-              });
-              
-              const mapping = {
-                id,
-                type: "mapping",
-                enabled: true,
-                title: id,
-                description: `Auto-generated from CSV for ${endpoint}`,
-                flagged: true,
-                kind: 'SOAP-to-REST',
-                source: { 
-                  type: 'SOAP',
-                  method: 'POST', 
-                  path: endpoint 
-                },
-                target: { 
-                  type: 'REST',
-                  method: 'POST', 
-                  path: '/TBD', 
-                  timeoutMs: 5000 
-                },
-                requestMap: { 
-                  headers: { passThrough: ['X-Trace-Id'] }, 
-                  body: null 
-                },
-                onResponse: { 
-                  byStatus: { '200': { body: bodyMap } } 
-                }
-              };
-              
-              doc.root[0].children.push(mapping);
-            });
-
-            const content = YAML.stringify(doc);
-            const fileName = `mappings-from-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.yaml`;
-            
-            try {
-              const res = await fetch("/api/file", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ 
-                  path: `workspace/${fileName}`, 
-                  content, 
-                  overwrite: false 
-                }),
-              });
-              
-              if (res.ok) {
-                const data = await res.json();
-                setFiles((prev) => [...prev, { path: data.path }]);
-                onOpenFile(data.path);
-              } else {
-                alert("Failed to save imported file");
-              }
-            } catch (error) {
-              console.error("Failed to save imported CSV", error);
-              alert("Failed to save imported file");
-            }
-            
-            setCsvImporting(false);
-          },
-          error: (error) => {
-            console.error("CSV parse error", error);
-            alert("Failed to parse CSV file");
-            setCsvImporting(false);
-          }
-        });
-      };
-      input.click();
-    } catch (e) {
-      console.error('CSV import failed', e);
-      setCsvImporting(false);
-    }
-  }, [onOpenFile]);
 
   const handleOpenFile = useCallback(async (filePath: string) => {
     try {
@@ -345,14 +224,6 @@ functions: ${YAML.stringify(functions)}
           >
             <FolderOpen className="w-4 h-4" />
             <span>Open</span>
-          </button>
-          <button
-            onClick={onImportCsv}
-            disabled={csvImporting}
-            className="flex items-center space-x-1 px-2.5 py-1.5 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50"
-          >
-            <Upload className="w-4 h-4" />
-            <span>{csvImporting ? 'Importing...' : 'Import CSV'}</span>
           </button>
         </div>
       </div>
