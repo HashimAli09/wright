@@ -4,7 +4,7 @@ A comprehensive web application for building and managing adapter service mappin
 
 ## Overview
 
-The Adapter Utility is designed to simplify the creation of adapter service configurations that transform data between different API formats and protocols. It provides an intuitive interface for defining:
+Wright is designed to simplify the creation of adapter service configurations that transform data between different API formats and protocols. It provides an intuitive interface for defining:
 
 - **Service Mappings**: Transformations between SOAP and REST APIs, or REST-to-REST
 - **Schema Definitions**: Request/response schemas in XML (XSD) and JSON formats
@@ -66,7 +66,7 @@ root: # Root group containing all mappings
 ### Directory Structure
 
 ```
-adapter-utility/
+wright/
 ├── src/
 │   ├── app/                    # Next.js app router
 │   │   ├── api/               # Server-side API endpoints
@@ -95,7 +95,7 @@ adapter-utility/
 │   ├── res/                   # Resources
 │   │   └── mapping-functions.yaml # Built-in functions
 │   └── schemas/               # JSON schemas
-│       └── adapter-mapping.schema.json # Configuration schema
+│       └── wright-mapping.schema.json # Configuration schema
 ├── workspace/                 # User mapping files
 └── scripts/                   # Utility scripts
 ```
@@ -322,7 +322,7 @@ templates:
 - **New Transformation Functions**: Add to `src/res/mapping-functions.yaml`
 - **Component Extensions**: Extend existing components in `src/components/definitions/`
 - **Type Extensions**: Update interfaces in `src/domain/Types.ts`
-- **Schema Validation**: Modify `src/schemas/adapter-mapping.schema.json`
+- **Schema Validation**: Modify `src/schemas/wright-mapping.schema.json`
 
 ### Testing
 

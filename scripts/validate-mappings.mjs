@@ -29,7 +29,7 @@ async function main() {
   const fileArg = process.argv.slice(2)[0] || 'mappings.yaml'
   const workspace = process.cwd()
   const mappingsPath = path.isAbsolute(fileArg) ? fileArg : path.join(workspace, fileArg)
-  const schemaPath = path.join(workspace, 'src', 'schemas', 'adapter-mapping.schema.json')
+  const schemaPath = path.join(workspace, 'src', 'schemas', 'wright-mapping.schema.json')
 
   if (!fs.existsSync(mappingsPath)) {
     console.error(`Mappings file not found: ${mappingsPath}`)
