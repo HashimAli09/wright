@@ -1,4 +1,4 @@
-# Adapter Utility - Service-to-Service Mapping Configuration Builder
+# Wright - Service-to-Service Mapping Configuration Builder
 
 A comprehensive web application for building and managing adapter service mapping configurations between different API systems (SOAP, REST). This utility enables developers to create, edit, and validate complex transformation mappings with a visual interface and real-time validation.
 
